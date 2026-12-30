@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bays · Enfield · Fulbrook — a family history</title>
+<meta name="claude:search" content="An interactive family history chart: a draggable, zoomable family tree on one sheet, plus a fan chart of direct ancestors, a sources list, a timeline, a places map and a written summary. Each person opens a panel giving their dates, their role in the family and a note on what the evidence for them is, from census and parish records through to family recollection. Also called a genealogy chart, pedigree chart or ancestry tree.">
+<style>
+  :root{
+    --ink:#2b2824; --muted:#6f685e; --faint:#9a9288;
+    --bg:#f6f3ec; --card:#fffefb; --line:#ddd6ca; --line2:#ebe5da;
+    --dna:#2f6b4f; --index:#8a6a2f; --oral:#4a5a8a; --open:#9a4a3a;
+    --hl:#fdf3d4; --shadow:0 1px 2px rgba(60,50,35,.05),0 8px 24px rgba(60,50,35,.05);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.55 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  button{font:inherit; color:inherit;}
+  :focus-visible{outline:2.5px solid #3a6ea8; outline-offset:2px;}
+
+  /* ---------- chrome ---------- */
+  .top{
+    display:flex; align-items:center; gap:12px; padding:9px 14px;
+    background:var(--bg); border-bottom:1px solid var(--line2); flex:none;
+  }
+  .tab{
+    font-style:italic; font-size:14.5px; padding:5px 13px; border-radius:999px;
+    background:var(--card); border:1px solid var(--line); cursor:default;
+  }
+  .search{
+    margin-left:auto; display:flex; align-items:center; gap:7px;
+    background:var(--card); border:1px solid var(--line); border-radius:999px;
+    padding:5px 13px;
+  }
+  .search input{
+    border:0; background:none; font:inherit; font-size:14px; width:190px; color:inherit;
+  }
+  .search input:focus{outline:none;}
+  .kbd{font:11px ui-monospace,monospace; color:var(--faint); border:1px solid var(--line);
+       border-radius:4px; padding:1px 5px;}
+
+  /* ---------- stage ---------- */
+  .stage{flex:1 1 auto; position:relative; overflow:hidden;}
+  .view{position:absolute; inset:0; overflow:auto; padding:26px 22px 92px;}
+  .view[hidden]{display:none;}
+  .inner{max-width:1080px; margin:0 auto;}
+
+  /* ---------- bottom bar ---------- */
+  .dock{
+    position:absolute; left:50%; transform:translateX(-50%); bottom:18px; z-index:40;
+    display:flex; gap:2px; padding:4px; border-radius:999px;
+    background:rgba(255,254,251,.94); border:1px solid var(--line);
+    box-shadow:var(--shadow); backdrop-filter:blur(8px);
+  }
+  .dock button{
+    border:0; background:none; cursor:pointer; font-size:13.5px;
+    padding:7px 15px; border-radius:999px; color:var(--muted);
+  }
+  .dock button:hover{background:#f1ece2;}
+  .dock button[aria-selected=true]{background:var(--ink); color:#fff;}
+
+  h2.vh{font-size:13px; letter-spacing:.11em; text-transform:uppercase; color:var(--faint);
+        font-weight:600; margin:0 0 4px;}
+  p.vs{margin:0 0 22px; color:var(--muted); font-size:14px; max-width:68ch;}
+
+  /* ---------- fan ---------- */
+  .fanwrap{display:flex; justify-content:center; align-items:flex-start; gap:22px; flex-wrap:wrap;}
+  svg.fan{max-width:100%; height:auto; display:block;}
+  .seg{cursor:pointer;}
+  .seg:hover .arc{filter:brightness(.94);}
+  .arc{stroke:#fffefb; stroke-width:1.4;}
+  .arc.unk{opacity:.42;}
+  .fanlbl{font-size:8.5px; fill:#413b33; pointer-events:none; font-family:inherit;}
+  .fanlbl.sm{font-size:7px; fill:#6f685e;}
+  .modes{display:flex; gap:7px; justify-content:center; margin:0 0 16px;}
+  .modes button{
+    font-size:13px; padding:6px 13px; border-radius:999px; cursor:pointer;
+    background:var(--card); border:1px solid var(--line); color:var(--muted);
+  }
+  .modes button[aria-pressed=true]{background:var(--ink); color:#fff; border-color:var(--ink);}
+  .rootpick{font-size:13px; color:var(--muted); display:inline-flex; align-items:center; gap:8px;}
+  .key{display:inline-flex; align-items:center; gap:5px; margin-left:10px; white-space:nowrap;}
+  .key i{width:10px; height:10px; border-radius:2px; display:inline-block;}
+  .rootpick select{font:inherit; font-size:13px; padding:6px 10px; border-radius:999px;
+                   border:1px solid var(--line); background:var(--card); color:var(--ink);}
+  .keyline{display:flex; gap:16px; justify-content:center; flex-wrap:wrap;
+           font-size:12.5px; color:var(--muted); margin-top:14px;}
+  .keyline span{display:inline-flex; align-items:center; gap:6px;}
+  .sw{width:11px; height:11px; border-radius:3px;}
+
+  /* ---------- outline tree ---------- */
+  ul.tree,ul.kids{list-style:none; margin:0; padding:0;}
+  ul.kids{margin-left:19px; padding-left:19px; border-left:1px solid var(--line);}
+  ul.tree>li{margin-bottom:9px;}
+  ul.kids>li{position:relative; margin-top:8px;}
+  ul.kids>li::before{content:""; position:absolute; left:-19px; top:24px;
+                     width:14px; height:1px; background:var(--line);}
+  .node{background:var(--card); border:1px solid var(--line); border-radius:8px; padding:9px 12px;}
+  .node.you{border-color:var(--ink); border-width:1.6px;}
+  .nrow{display:flex; gap:9px; align-items:flex-start;}
+  .tog{flex:none; width:20px; height:20px; margin-top:2px; padding:0; cursor:pointer;
+       border:1px solid var(--line); border-radius:5px; background:#fff; color:var(--muted);
+       font:600 13px/1 ui-monospace,monospace;}
+  .tog.ghost{visibility:hidden;}
+  .person{display:inline; background:none; border:0; padding:0; cursor:pointer;
+          font-weight:600; font-size:15px; border-bottom:1px dotted var(--faint);}
+  .person.unk{font-weight:500; color:var(--muted); font-style:italic;}
+  .amp{color:var(--faint); margin:0 5px;}
+  .meta{color:var(--muted); font-size:12.5px; margin-top:2px;}
+  .dates{color:var(--muted); font-size:12.5px; margin-left:6px;}
+  .childnote{font-size:12.5px; color:var(--muted); font-style:italic;
+             margin:7px 0 0 19px; padding-left:19px; border-left:1px solid var(--line2);}
+
+  .chip{display:inline-block; font-size:10px; letter-spacing:.06em; text-transform:uppercase;
+        font-weight:700; padding:2px 6px; border-radius:4px; border:1px solid currentColor;
+        margin-left:6px; vertical-align:2px;}
+  .t-dna{color:var(--dna);} .t-index{color:var(--index);}
+  .t-oral{color:var(--oral);} .t-open{color:var(--open);}
+  .cm{display:inline-block; font-size:10.5px; font-weight:700; background:var(--dna);
+      color:#fff; padding:2px 7px; border-radius:4px; margin-left:6px; vertical-align:2px;}
+
+  /* ---------- timeline ---------- */
+  .tl{position:relative; margin-left:92px; border-left:1px solid var(--line); padding-left:26px;}
+  .ev{position:relative; margin-bottom:26px;}
+  .ev::before{content:""; position:absolute; left:-30px; top:9px; width:7px; height:7px;
+              border-radius:50%; background:var(--faint);}
+  .ev.story::before{background:var(--index); width:9px; height:9px; left:-31px;}
+  .yr{position:absolute; left:-118px; top:0; width:80px; text-align:right;
+      font-size:21px; color:var(--faint); font-variant-numeric:tabular-nums;}
+  .yr.dim{visibility:hidden;}
+  .ev h3{margin:0 0 3px; font-size:17px; font-weight:600;}
+  .ev .evsrc{font-size:12.5px; color:var(--faint);}
+  .ev p{margin:7px 0 0; font-size:14px; color:var(--muted); max-width:62ch;}
+  @media (max-width:700px){ .tl{margin-left:0;} .yr{position:static; width:auto; text-align:left;
+      font-size:15px; display:block; margin-bottom:3px;} }
+
+  /* ---------- traditional chart ---------- */
+  .chartbar{display:flex; align-items:center; gap:8px; margin:0 0 10px; flex-wrap:wrap;}
+  .chartbar button{font:inherit; font-size:13px; padding:6px 13px; border-radius:999px;
+    border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer;}
+  .chartbar button:hover{border-color:var(--ink);}
+  .chint{font-size:12px; color:var(--faint); margin-left:4px; flex-basis:100%;}
+  .jsep{width:1px; height:20px; background:var(--line);}
+  .jlab{font-size:12px; color:var(--faint);}
+  .chartbar button.jmp{padding:5px 11px; font-size:12.5px;}
+  .fanwrap{max-width:860px; margin:0 auto;}
+  #fansvg{width:100%; height:auto; display:block;}
+  .fseg{stroke:var(--bg); stroke-width:1.5; cursor:pointer;}
+  .fseg:hover{filter:brightness(.94);}
+  .fseg.empty{cursor:default;}
+  .fnm{font:600 10px/1 ui-sans-serif,system-ui,sans-serif; fill:#4a443c;
+    pointer-events:none; text-anchor:middle;}
+  .fnm.sm{font-size:8.5px;}
+  .fyr{font:9px/1 ui-sans-serif,system-ui,sans-serif; fill:#7d7569;
+    pointer-events:none; text-anchor:middle;}
+  .fme{font:600 13px/1 Georgia,serif; fill:#3c362f; text-anchor:middle;}
+  .band{fill:#6b5f4e; opacity:.030;}
+  .divide{stroke:#b9ad9b; stroke-width:1.6; stroke-dasharray:7 8; fill:none;}
+  .sidelbl{font:italic 17px/1 Georgia,'Times New Roman',serif; fill:#9a9186;}
+  .genrail{position:absolute; left:0; top:0; bottom:0; width:158px; z-index:3;
+    pointer-events:none; background:linear-gradient(90deg,var(--bg) 58%,rgba(255,255,255,0));}
+  .genrail b{position:absolute; left:12px; transform:translateY(-50%); display:block;
+    max-width:132px; font:600 10.5px/1.3 ui-sans-serif,system-ui,sans-serif;
+    letter-spacing:.09em; text-transform:uppercase; color:#a89e90; transition:opacity .12s;}
+  .chartwrap{position:relative; height:min(68vh,660px); border:1px solid var(--line); border-radius:10px;
+    background:#fbf9f4; overflow:hidden; cursor:grab; touch-action:none;}
+  .chartwrap.grabbing{cursor:grabbing;}
+  .chartwrap svg{width:100%; height:100%; display:block;}
+  .ed{fill:none; stroke:#c9c0b2; stroke-width:1.6;}
+  .mrq{stroke:#a89a86; stroke-width:1.4; fill:none;}
+  .mrq.unproved{stroke-dasharray:3 3; stroke:#bfae9a;}
+  .mlb{font-size:9.5px; fill:var(--faint); text-anchor:middle;}
+  .pl{cursor:pointer;}
+  .plbg{fill:#fffefb; stroke:#ddd5c7; stroke-width:1.2;}
+  .pl:hover .plbg{stroke:var(--ink); stroke-width:1.8;}
+  .pl.sx-m .plbg{fill:#e8f0f8; stroke:#a9c4dd;}
+  .pl.sx-f .plbg{fill:#fbebf1; stroke:#e0b9cb;}
+  .pl.sx-m:hover .plbg{stroke:#4a7ba8;}
+  .pl.sx-f:hover .plbg{stroke:#b26384;}
+  .pl.unk .plbg{fill:#f6f2ea; stroke:#ddd5c7; stroke-dasharray:4 3;}
+  .sexkey{display:inline-block; width:9px; height:9px; border-radius:2px;
+    vertical-align:baseline; margin:0 3px 0 7px; border:1px solid;}
+  .sexkey.m{background:#e8f0f8; border-color:#a9c4dd;}
+  .sexkey.f{background:#fbebf1; border-color:#e0b9cb;}
+  .sexkey.u{background:#f6f2ea; border-color:#ddd5c7;}
+  .pln{font-size:12.5px; font-weight:600; fill:var(--ink);}
+  .pls{font-size:10.5px; fill:var(--muted);}
+  .plcm{font-size:10px; font-weight:700; fill:#8a7a5e; text-anchor:end;}
+  .pl.dim{opacity:.16;}
+
+  /* ---------- places ---------- */
+  .mapwrap{position:relative; background:var(--card); border:1px solid var(--line);
+           border-radius:10px; padding:12px 10px 10px; overflow:hidden;}
+  svg.map{width:100%; height:auto; display:block;}
+  .maplab{font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint);
+          font-weight:600; margin:0 0 4px 4px;}
+  .thames{fill:none; stroke:#c9d6dd; stroke-width:3.2; stroke-linecap:round;}
+  .pin{cursor:pointer;}
+  .pin circle{fill:#4a453d; stroke:#fffefb; stroke-width:1.5;}
+  .pin:hover circle{fill:#000;}
+  .pin text.c{fill:#fff; font-size:8px; font-weight:700; text-anchor:middle; pointer-events:none;}
+  .pin text.l{fill:#5d564c; font-size:8px; text-anchor:middle; pointer-events:none;}
+  .mapnote{font-size:12px; color:var(--faint); margin-top:10px; max-width:66ch;}
+
+  /* ---------- sources ---------- */
+  .srcgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(248px,1fr)); gap:13px;}
+  .src{background:var(--card); border:1px solid var(--line); border-radius:9px; padding:13px 14px;}
+  .src.none{background:#f7f4ee; border-style:dashed;}
+  .src h3{margin:0 0 2px; font-size:15.5px;}
+  .src .n{font-size:12px; color:var(--faint); letter-spacing:.05em; text-transform:uppercase;
+          font-weight:600;}
+  .src p{margin:8px 0 0; font-size:13px; color:var(--muted);}
+  .src p.miss{color:var(--open);}
+
+/* ---------- summary ---------- */
+  .prose{max-width:66ch; margin:0 auto; font-size:16.5px; line-height:1.68;}
+  .prose h3{font-size:19px; margin:30px 0 8px; font-weight:600;}
+  .prose p{margin:0 0 14px;}
+  .prose .lede{font-size:18px;}
+
+  /* ---------- detail drawer ---------- */
+  .drawer{
+    position:absolute; top:0; right:0; bottom:0; width:330px; max-width:86vw; z-index:50;
+    background:var(--card); border-left:1px solid var(--line); padding:20px 20px 40px;
+    overflow:auto; transform:translateX(100%); transition:transform .18s ease;
+    box-shadow:-10px 0 30px rgba(60,50,35,.07);
+  }
+  .drawer.open{transform:none;}
+  .drawer h3{margin:0 0 2px; font-size:20px;}
+  .drawer .role{color:var(--muted); font-size:13.5px; margin:0 0 12px;}
+  .drawer ul{margin:10px 0 0; padding-left:17px; font-size:13.5px; color:var(--muted);}
+  .drawer li{margin-bottom:4px;}
+  .drawer .note{margin-top:13px; padding-top:12px; border-top:1px solid var(--line2);
+                font-size:13.5px;}
+  .x{position:absolute; top:12px; right:13px; width:28px; height:28px; border-radius:7px;
+     border:1px solid var(--line); background:#fff; cursor:pointer; line-height:1;}
+
+  .warn{margin-top:28px; padding:12px 15px; border-radius:8px; background:#fbf3ef;
+        border:1px solid #e6d2c8; font-size:13.5px; color:#6b4a3e;}
+  footer{margin-top:18px; font-size:12px; color:var(--faint); line-height:1.6;}
+  mark{background:var(--hl); padding:0 1px;}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <span class="tab">Family Tree</span>
+  <div class="search">
+    <input type="search" id="q" placeholder="Search a name…" aria-label="Search a name">
+    <span class="kbd">/</span>
+  </div>
+</div>
+
+<div class="stage">
+
+  <section class="view" id="v-tree" aria-label="Tree">
+    <div class="inner">
+      <h2 class="vh">The tree</h2>
+      <p class="vs">The whole family on one sheet, in the ordinary shape: couples joined,
+      children hanging below. Drag to move around it, scroll to zoom.</p>
+      <div class="modes">
+        <button data-mode="chart" aria-pressed="true">Chart</button>
+        <button data-mode="outline" aria-pressed="false">Full outline</button>
+      </div>
+      <div id="m-chart">
+        <div class="chartbar">
+          <button id="zin" title="Zoom in">+</button>
+          <button id="zout" title="Zoom out">&#8722;</button>
+          <button id="zfit">Fit to page</button>
+          <span class="jsep"></span>
+          <span class="jlab">Jump to</span>
+          <button class="jmp" data-jump="michael bays">Me</button>
+          <button class="jmp" data-jump="john bays">Bays</button>
+          <button class="jmp" data-jump="william j lattimore">Lattimore</button>
+          <button class="jmp" data-jump="jonathan enfield">Enfield</button>
+          <button class="jmp" data-jump="— fulbrook">Fulbrook</button>
+          <span class="chint"><span class="sexkey m"></span>men
+            <span class="sexkey f"></span>women
+            <span class="sexkey u"></span>not recorded &middot;
+            Drag the sheet to move &middot; scroll to zoom &middot;
+            select anyone for the detail</span>
+        </div>
+        <div class="chartwrap" id="chartwrap">
+          <div class="genrail" id="genrail" aria-hidden="true"></div>
+          <svg id="chartsvg" role="img" aria-label="Family tree chart"><g id="chartg"></g></svg>
+        </div>
+        <p class="mapnote">The stripe on each box is <b>how we know the person</b>:
+          <span class="key"><i style="background:#8fae95"></i>civil registration index</span>
+          <span class="key"><i style="background:#92a6c4"></i>family testimony</span>
+          <span class="key"><i style="background:#cbb089"></i>DNA match</span>
+          <span class="key"><i style="background:#cfc7ba"></i>name not yet found</span><br>
+          A year between a couple is their marriage from the index. A <b>dashed link with
+          a question mark</b> means no marriage record has been found for them — the
+          Fulbrook&ndash;Chilton marriage was searched three times and never located.</p>
+      </div>
+      <div id="m-outline" hidden>
+        <ul class="tree" id="tree-pat"></ul>
+        <ul class="tree" id="tree-mat"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-fan" hidden aria-label="Fan chart">
+    <h2 class="vh">YOUR DIRECT LINE</h2>
+    <p class="vlead">Only the people you descend from &mdash; no brothers, no cousins,
+      no one who married in. You are at the centre; each ring out is one generation
+      back. Your father&rsquo;s side fills the left, your mother&rsquo;s the right.
+      A pale wedge is an ancestor who certainly existed and has not been found yet.</p>
+    <div class="fanwrap"><svg id="fansvg" viewBox="0 0 960 960"
+      role="img" aria-label="Fan chart of direct ancestors"></svg></div>
+    <p class="mapnote" id="fancount"></p>
+  </section>
+
+  <section class="view" id="v-sources" hidden aria-label="Sources">
+    <div class="inner">
+      <h2 class="vh">Sources</h2>
+      <p class="vs">Tyler Beauchamp's version has 1,228 scanned documents behind it. This one
+      has none — Québec's parish and notarial records are digitised and free; England's are
+      neither. What it has is thirty-five index entries, each a citation to a document that
+      exists and could be ordered.</p>
+      <div class="srcgrid" id="srcgrid"></div>
+      <div class="warn"><b>Nothing on this page has been read in the original.</b> An index
+      entry proves a registration happened; it does not prove who the parents were. Every
+      relationship here is an inference from index entries plus shared DNA plus what your
+      parents remembered — and twice today, inferences of mine turned out to be wrong.</div>
+    </div>
+  </section>
+
+  <section class="view" id="v-timeline" hidden aria-label="Timeline">
+    <div class="inner">
+      <h2 class="vh">Timeline</h2>
+      <p class="vs">Every dated event, with the index reference it came from. Larger marks
+      are the ones worth reading.</p>
+      <div class="modes">
+        <button data-tl="stories" aria-pressed="true">Stories</button>
+        <button data-tl="all" aria-pressed="false">All events</button>
+      </div>
+      <div class="tl" id="tl"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-places" hidden aria-label="Places">
+    <div class="inner">
+      <h2 class="vh">Places</h2>
+      <p class="vs">Both families drift the same way: the East End in the twenties and
+      thirties, then out to the Essex and Kent edges after the war.</p>
+      <div class="mapwrap">
+        <div class="maplab">South-east England</div>
+        <svg class="map" id="mapwide" viewBox="0 0 900 460" role="img"
+             aria-label="Schematic map of registration districts across south-east England"></svg>
+      </div>
+      <div class="mapwrap" style="margin-top:14px">
+        <div class="maplab">Inner London, enlarged</div>
+        <svg class="map" id="maplon" viewBox="0 0 900 400" role="img"
+             aria-label="Schematic map of inner London registration districts"></svg>
+      </div>
+      <p class="mapnote">Positions are plotted from real coordinates; no coastline is drawn.
+      The pale line is the Thames, sketched through a handful of real points. Numbers are
+      events recorded in that district. Select a place for what happened there.</p>
+    </div>
+  </section>
+
+  <section class="view" id="v-summary" hidden aria-label="Summary">
+    <div class="inner">
+      <div class="prose" id="prose"></div>
+      <div class="warn"><b>Private.</b> Everyone living on these pages is named here because
+      they are your family or appear in your match list. Keep this file local.</div>
+      <footer>
+        Sources — AncestryDNA match list, read 23 Dec 2026 · FreeBMD GRO index entries and
+        GOV.UK Find a Will, searched 23 Dec 2026 · Oral history, Valerie Enfield and
+        David Bays, 23 Dec 2026.<br>
+        Index entries are not certificates and do not prove parentage. Relationship ranges
+        are probabilistic estimates, not measurements.
+      </footer>
+    </div>
+  </section>
+
+  <nav class="dock" role="tablist" aria-label="Views">
+    <button role="tab" aria-selected="true"  data-v="tree">Tree</button>
+    <button role="tab" aria-selected="false" data-v="fan">Fan chart</button>
+    <button role="tab" aria-selected="false" data-v="sources">Sources</button>
+    <button role="tab" aria-selected="false" data-v="timeline">Timeline</button>
+    <button role="tab" aria-selected="false" data-v="places">Places</button>
+    <button role="tab" aria-selected="false" data-v="summary">Summary</button>
+  </nav>
+
+  <aside class="drawer" id="drawer" aria-live="polite">
+    <button class="x" id="dx" aria-label="Close">\u00d7</button>
+    <div id="dbody"></div>
+  </aside>
+</div>
+
+<script>
+/* Bays · Enfield · Fulbrook — tree data
+   Every person carries a tier: dna | index | oral | open
+     dna   = confirmed by shared DNA, or stated by a parent and verified in the index
+     index = GRO civil-registration index entry only
+     oral  = family recollection, not yet checked against a record
+     open  = not identified
+   Generated by hand from the vault, 23 Dec 2026. Living people throughout. */
+
+const TREE = [
+
+/* ──────────────── FATHER'S SIDE ──────────────── */
+{
+  id: 'u-william-dunster', side: 'pat',
+  m: '',
+  flag: 'Named in his son\u2019s marriage register, 1838. An engineer, at a time when that word was new.',
+  people: [
+    { name: 'William Dunster', sex: 'm', tier: 'index',
+      role: 'Your 5\u00d7 great-grandfather',
+      facts: ['Engineer'],
+      note: 'Named as the bridegroom\u2019s father, with his trade given as Engineer, in the marriage register of St Leonard, Shoreditch, 11 March 1838, entry 426. '
+      + 'A William Dunster also signed that entry as a witness, in a confident hand, beside an Eliza Dunster who made her mark. '
+      + 'If the witness is the same man, as the shared name and the occasion suggest, he was alive and in Shoreditch that day, but that is not proved and nothing else about him is. '
+      + 'No birth date is claimed for him here. London Metropolitan Archives P91/LEN/A/01/MS 7498/46.' }
+  ],
+  children: [
+    { id: 'p-georged-ref', ref: 'u-george-amy-dunster',
+      people: [{ name: 'George Dunster', sex: 'm', tier: 'index', born: 'c. 1805',
+        role: 'Your 4\u00d7 great-grandfather', facts: ['Dyer'] }] }
+  ]
+},
+
+{
+  id: 'u-henry-hunt', side: 'pat',
+  m: '',
+  flag: 'A Shoreditch bricklayer, named in his daughter\u2019s marriage register in 1838.',
+  people: [
+    { name: 'Henry Hunt', sex: 'm', tier: 'index',
+      role: 'Your 5\u00d7 great-grandfather',
+      facts: ['Bricklayer'],
+      note: 'Entered as \u201cHy Hunt\u201d, the bride\u2019s father, his trade given as Bricklayer, in the marriage register of St Leonard, Shoreditch, 11 March 1838, entry 426. '
+      + 'His daughter Amy was in service and could not write her name, which fits a working family of that parish. Nothing further about him is proved, and no birth date is claimed for him here. '
+      + 'London Metropolitan Archives P91/LEN/A/01/MS 7498/46.' }
+  ],
+  children: [
+    { id: 'p-amyhunt-ref', ref: 'u-george-amy-dunster',
+      people: [{ name: 'Amy Hunt', sex: 'f', tier: 'index', born: 'c. 1812',
+        role: 'Your 4\u00d7 great-grandmother', facts: ['Servant'] }] }
+  ]
+},
+
+{
+  id: 'u-george-amy-dunster', side: 'pat',
+  m: 'Married 11 Mar 1838 \u00b7 St Leonard, Shoreditch',
+  flag: 'St Leonard, Shoreditch, 11 March 1838. The register names both their fathers \u2014 the deepest point reached on your father\u2019s side.',
+  people: [
+    { name: 'George Dunster', sex: 'm', tier: 'index', born: 'c. 1805',
+      role: 'Your 4\u00d7 great-grandfather',
+      facts: ['Dyer', 'Union Street, Shoreditch', '46 in 1851'],
+      note: 'Born about 1805, in the reign of George III. A dyer, living in Union Street, Shoreditch when he married Amy Hunt on 11 March 1838 at St Leonard, Shoreditch. '
+      + 'The register calls him a WIDOWER: he had married Susannah Warwick at St Mary, Whitechapel on 31 August 1828, and she had died by 1838. '
+      + 'His father is named in that entry as William Dunster, engineer. He signed his own name in a firm hand. '
+      + 'In 1841 he was at Bethnal Green with Amy and six children, and by 1851 at South Hackney with eight. '
+      + 'London Metropolitan Archives P91/LEN/A/01/MS 7498/46; TNA HO107/693 bk 10 f.12 p.17; HO107/1506 f.176 p.10, sch 47.' },
+    { name: 'Amy Hunt', sex: 'f', tier: 'index', born: 'c. 1812',
+      role: 'Your 4\u00d7 great-grandmother',
+      facts: ['Servant', 'Clare Street, Shoreditch', '39 in 1851'],
+      note: 'Her maiden name was HUNT, read in the original register rather than inferred. She married George Dunster at St Leonard, Shoreditch on 11 March 1838, entry 426: '
+      + 'a SPINSTER, of full age, in service, living in Clare Street. Her father is named as Hy Hunt, bricklayer. '
+      + 'She could not write, and signed the register with her mark while her husband signed his name. '
+      + 'Because she was a spinster in 1838 and George a widower, the four eldest children in the 1851 house are not hers: Charles, your ancestor, is. '
+      + 'She is transcribed as Amma in 1841 and Amey in the register. London Metropolitan Archives P91/LEN/A/01/MS 7498/46.' }
+  ],
+  childNote: 'Amy\u2019s children were Mary, Charles, Elizabeth, Edward and Alfred. Charles also grew up with four half-brothers and half-sisters from his father\u2019s first marriage \u2014 Martha, William, George and Susannah, born between about 1830 and 1835. Only Charles is drawn here, to keep the sheet readable.',
+  children: [
+    { id: 'p-charles-d-ref', ref: 'u-charles-dunster',
+      people: [{ name: 'Charles Dunster', sex: 'm', tier: 'index', born: 'c. 1840, Bethnal Green',
+        role: 'Your 3\u00d7 great-grandfather', facts: ['Cabinet maker'] }] }
+  ]
+},
+
+{
+  id: 'u-charles-dunster', side: 'pat',
+  m: '',
+  flag: '8 Russia Lane, Bethnal Green, 1881. A cabinet maker, in the parish that made London\u2019s furniture.',
+  people: [
+    { name: 'Charles Dunster', sex: 'm', tier: 'index', born: 'c. 1840, Bethnal Green',
+      role: 'Your 3\u00d7 great-grandfather',
+      facts: ['Cabinet maker', '8 Russia Lane, Bethnal Green'],
+      note: 'A cabinet maker, born at Bethnal Green about 1840 and still living there in 1881 at 8 Russia Lane, which was the heart of the London furniture trade. '
+      + 'Son of George and Amy Dunster. He is indexed in 1881 as Charles DUNTER, the final s dropped, which is why he does not answer to his own name in a search. '
+      + 'TNA RG11/421 f.21 p.35; RG10/490 f.42 p.17; HO107/1506 f.176 p.10.' },
+    { name: 'Elizabeth Dunster', sex: 'f', tier: 'index', born: 'c. 1840',
+      role: 'Your 3\u00d7 great-grandmother',
+      facts: ['41 in 1881', 'Eight children'],
+      note: 'Her maiden name is probably BENSON. The only Charles Dunster marriage registered in London between 1858 and 1866 is April to June 1863 at Hackney, '
+      + 'and that index page carries two marriages: Charles Dunster, Elizabeth Benson, George Dunn and Sophia Charlotte Mason. '
+      + 'She is the only Elizabeth of the two women, and the timing fits, the first child arriving about 1864. The certificate would prove it and name both fathers.' }
+  ],
+  children: [
+    { id: 'p-williamd-1864', people: [{ name: 'William C Dunster', sex: 'm', tier: 'index', born: 'c. 1864',
+        role: '3\u00d7 great-uncle', note: 'Seven in 1871, seventeen in 1881.' }] },
+    { id: 'p-eleanor-ref', ref: 'u-alfred-bays',
+      people: [{ name: 'Eleanor Dunster', sex: 'f', tier: 'index', born: 'Jul\u2013Sep 1866, Bethnal Green',
+        role: 'Your great-great-grandmother', facts: ['m. Alfred Robert Bays, 1885'] }] },
+    { id: 'p-janeann-d', people: [{ name: 'Jane Ann Dunster', sex: 'f', tier: 'index', born: 'c. 1869',
+        role: '3\u00d7 great-aunt', note: 'Two in 1871, thirteen in 1881.' }] },
+    { id: 'p-georged-1870', people: [{ name: 'George Edward Dunster', sex: 'm', tier: 'index', born: 'c. 1870',
+        role: '3\u00d7 great-uncle', note: 'One year old in 1871. Named for his grandfather George.' }] },
+    { id: 'p-henryd-1872', people: [{ name: 'Henry W Dunster', sex: 'm', tier: 'index', born: 'c. 1872',
+        role: '3\u00d7 great-uncle', note: 'Nine in 1881.' }] },
+    { id: 'p-alfredd-1874', people: [{ name: 'Alfred T Dunster', sex: 'm', tier: 'index', born: 'c. 1874',
+        role: '3\u00d7 great-uncle', note: 'Seven in 1881. Eleanor married an Alfred eleven years after this.' }] },
+    { id: 'p-francisd-1879', people: [{ name: 'Francis T Dunster', sex: 'm', tier: 'index', born: 'c. 1879',
+        role: '3\u00d7 great-uncle', note: 'Two in 1881, and transcribed there as Fancis.' }] },
+    { id: 'p-florenced', people: [{ name: 'Florence E Dunster', sex: 'f', tier: 'index', born: 'c. 1881',
+        role: '3\u00d7 great-aunt', note: 'An infant in 1881, her age left blank on the return.' }] }
+  ]
+},
+
+{
+  id: 'u-john-emma-bays', side: 'pat',
+  m: '',
+  flag: 'St Leonard Shoreditch, 1871. The oldest Bays household yet found, and where the paper trail stops.',
+  people: [
+    { name: 'John Bays', sex: 'm', tier: 'index', born: 'c. 1835, Hackney',
+      role: 'Your 3\u00d7 great-grandfather',
+      facts: ['Head, St Leonard Shoreditch', '36 in 1871', 'Born Hackney'],
+      note: 'Head of the house in the 1871 census at St Leonard Shoreditch, aged 36, born at Hackney, with Emma and five children. TNA RG10/470 f.17 p.33, sch 170. '
+      + 'Searched for on 30 Dec 2026 in the 1861, 1851 and 1841 censuses and not found under Bays or any Bay* spelling, in London or elsewhere. '
+      + 'A control search proved the indexes do hold Hackney-born men of his age, so he is there under a spelling not yet reached, or was away from home. '
+      + 'His parents are the next thing to find, and the 1856 marriage certificate is the way to them.' },
+    { name: 'Emma Bays', sex: 'f', tier: 'index', born: 'c. 1836, Shoreditch',
+      role: 'Your 3\u00d7 great-grandmother',
+      facts: ['35 in 1871', 'Born Shoreditch'],
+      note: 'Born at Shoreditch about 1836 and still living there in 1871. '
+      + 'Her maiden name is probably PAKE but is not proved. The only John Bays marriage registered anywhere in London between 1853 and 1861 '
+      + 'is April to June 1856 at East London, GRO volume 1c page 74, and that index page carries just two names: John Bays and Emma Pake. '
+      + 'The forename and the timing both fit, their first child arriving about 1858. '
+      + 'Against it: the district is East London rather than Shoreditch, and no Emma Pake born at Shoreditch appears in the 1851 or 1841 censuses. '
+      + 'The certificate would settle it and name both fathers.' }
+  ],
+  children: [
+    { id: 'p-williamb-1858', people: [{ name: 'William Bays', sex: 'm', tier: 'index', born: 'c. 1858',
+        role: '3\u00d7 great-uncle', note: 'Thirteen in 1871.' }] },
+    { id: 'p-ellen-b', people: [{ name: 'Ellen Bays', sex: 'f', tier: 'index', born: 'c. 1865',
+        role: '3\u00d7 great-aunt', note: 'Six in 1871.' }] },
+    { id: 'p-alfred-ref', ref: 'u-alfred-bays',
+      people: [{ name: 'Alfred Robert Bays', sex: 'm', tier: 'index', born: 'c. April 1866',
+        role: 'Your great-great-grandfather', facts: ['Timber porter'] }] },
+    { id: 'p-elizab-1868', people: [{ name: 'Eliza Bays', sex: 'f', tier: 'index', born: 'c. 1868',
+        role: '3\u00d7 great-aunt', note: 'Three in 1871. Alfred later named a daughter for her.' }] },
+    { id: 'p-henryb-1870', people: [{ name: 'Henry Bays', sex: 'm', tier: 'index', born: 'c. 1870',
+        role: '3\u00d7 great-uncle', note: 'One year old in 1871. Alfred later named a son for him.' }] }
+  ]
+},
+
+{
+  id: 'u-alfred-bays', side: 'pat',
+  m: 'Married Apr–Jun 1885 · Bethnal Green 1c 626',
+  flag: 'Opened up on 30 Dec 2026. Nine children, and Eleanor dead at 43, leaving Alfred a widower with the youngest still small.',
+  people: [
+    { name: 'Alfred Robert Bays', sex: 'm', tier: 'index', born: 'c. April 1866',
+      role: 'Your great-great-grandfather',
+      facts: ['Head of the house, 9 Daubeney Road, Hackney', '55 in June 1921'],
+      note: 'Head of the household at 9 Daubeney Road, E5, in the 1921 census, aged 55 years 2 months, with four of his children around him and no wife present, so she had most likely died before 1921. His age points to a birth around April 1866. Found in three censuses: a timber porter in 1911 as he still was in 1921, at 28 Felix Street, Bethnal Green, and in 1901 in the same parish with Eleanor alive beside him. His son John followed him into the same trade. TNA RG 15/1170 ED 30 Sch 91; RG14 piece 1389; RG13/283 f.120 p.27.' },
+    { name: 'Eleanor Dunster', sex: 'f', tier: 'index', born: 'Jul–Sep 1866, Bethnal Green', died: 'Jan–Mar 1910',
+      role: 'Your great-great-grandmother',
+      facts: ['m. Bethnal Green, Apr–Jun 1885', 'Nine children'],
+      note: 'Her maiden name came from the marriage index page on 30 Dec 2026: volume 1c page 626 carries two marriages, and the only other woman on it, Ada Ellen Simmons, pairs with Frederick Charles Herbert. Settled on 30 Dec 2026: she is the only Eleanor Dunster born in England between 1862 and 1870, registered Jul to Sep 1866 at Bethnal Green, and she is four years old in the 1871 census in her father Charles\u2019s house there. Her parents\u2019 names come back in her own children: the eldest daughter Elizabeth and the third son Charles, neither name used anywhere in the Bays line. She is Elanor in the 1901 census, aged 35 and at home in Bethnal Green with five of her children. She died in the Jan to Mar quarter of 1910 at Bethnal Green, aged about 43, which is why Alfred is entered as widowed in 1911. John was eight.' }
+  ],
+  children: [
+    { id: 'p-elizabeth-b', people: [{ name: 'Elizabeth Bays', sex: 'f', tier: 'index', born: 'c. 1886',
+        role: 'Great-great-aunt', note: 'Fifteen in the 1901 census, the eldest. Gone from the house by 1911.' }] },
+    { id: 'p-maud-b', people: [{ name: 'Maud Bays', sex: 'f', tier: 'index', born: 'c. 1890',
+        role: 'Great-great-aunt', note: 'Eleven in 1901, twenty-one in 1911.' }] },
+    { id: 'p-alfredjr-b', people: [{ name: 'Alfred Bays', sex: 'm', tier: 'index', born: 'c. 1892',
+        role: 'Great-great-uncle', note: 'Named for his father. Eight in 1901, nineteen in 1911.' }] },
+    { id: 'p-henry-b', people: [{ name: 'Henry Bays', sex: 'm', tier: 'index', born: 'c. 1896',
+        role: 'Great-great-uncle', note: 'Five in 1901, fifteen in 1911. Named for Alfred\u2019s own brother.' }] },
+    { id: 'p-elizab-b', people: [{ name: 'Eliza Bays', sex: 'f', tier: 'index', born: 'c. 1906',
+        role: 'Great-great-aunt', note: 'Five in 1911 and not in the 1921 house, where she would have been fifteen. Named for Alfred\u2019s own sister.' }] },
+    { id: 'p-alice-b', people: [{ name: 'Alice Bays', sex: 'f', tier: 'index', born: 'c. Nov 1897',
+        role: 'Great-great-aunt',
+        note: 'Twenty-three years seven months in June 1921, the eldest of the four children at home.' }] },
+    { id: 'p-john-ref', ref: 'u-bays-watson',
+      people: [{ name: 'John Bays', sex: 'm', tier: 'index', born: 'Jul–Sep 1901, Bethnal Green',
+        role: 'Your great-grandfather', facts: ['Timber porter at Hackney Wick'] }] },
+    { id: 'p-charles-b', people: [{ name: 'Charles Bays', sex: 'm', tier: 'index', born: 'c. May 1905',
+        role: 'Great-great-uncle',
+        note: 'Sixteen years one month in June 1921.' }] },
+    { id: 'p-william-b', people: [{ name: 'William Bays', sex: 'm', tier: 'index', born: 'c. Feb 1907',
+        role: 'Great-great-uncle',
+        note: 'Fourteen years four months in June 1921, the youngest in the house.' }] }
+  ]
+},
+
+{
+  id: 'u-bays-watson', side: 'pat',
+  m: 'Married Dec q. 1921 · Poplar 1c 820',
+  people: [
+    { name: 'John Bays', sex: 'm', tier: 'index', born: 'Jul–Sep 1901, Bethnal Green', role: 'Great-grandfather',
+      facts: ['Timber porter', 'Poplar, then Hackney and Finsbury'],
+      note: 'Worked the timber trade through the East London docks. His eldest son carried his name. Found in the 1921 census on 30 Dec 2026: 19 years 10 months, single, a timber porter for C B N Snewin and Sons, Berkshire Road, Hackney Wick, living at 9 Daubeney Road E5. The occupation matches what David remembered independently. His father was Alfred Robert Bays, 55, head of the house with no wife present, and he had three siblings: Alice, Charles and William. TNA RG 15/1170, ED 30, Sch 91.' },
+    { name: 'Alice R Watson', sex: 'f', tier: 'index', born: 'Apr–Jun 1900, Hackney', role: 'Great-grandmother',
+      facts: ['m. Poplar, Dec q. 1921'],
+      note: 'Her 1937 daughter was named Alice for her. Identified 30 Dec 2026 as Alice Rosina Watson, the only one of that name born in England in the window: born Apr to Jun 1900 and registered at Hackney, and in the 1921 census 21 years 2 months, single, a cloth and leather stitcher at 15 Allanmouth Road, Hackney Wick, in the Poplar registration district where the marriage was registered six months later. John Bays worked in the same small corner of Hackney Wick. The census gives her birthplace as Bow rather than Hackney, which are adjacent across the boundary. Strong but circumstantial: the certificate would settle it. TNA RG 15/1673, ED 1, Sch 80.' }
+  ],
+  children: [
+    { id: 'p-johnja', people: [{ name: 'John J A Bays', sex: 'm', tier: 'index', born: 'Jun q. 1923',
+        facts: ['Poplar 1c 681'], role: 'Great-uncle',
+        note: 'The eldest. I missed him on the first pass by starting the search at 1925; his father confirmed the 1923 date.' }] },
+    { id: 'p-herbert', people: [{ name: 'Herbert Bays', sex: 'm', tier: 'index', born: 'Dec q. 1925',
+        facts: ['Hackney 1b 581'], role: 'Great-uncle' }] },
+
+    { id: 'u-richard-rose', m: 'Married 1950 · Epping 5a 167',
+      people: [
+        { name: 'Rose Margaret Lattimore', sex: 'f', tier: 'index', born: '19 November 1930', died: '1976',
+          role: 'Your grandmother',
+          facts: ['Finsbury 1b 793', 'Living in Chingford before she married',
+                  'Death registered Chelsea 11/1421, aged 45'],
+          note: 'Her exact date of birth comes from the death index, which carries one from 1969 onward.' },
+        { name: 'Richard Bays', sex: 'm', tier: 'index', born: '1928', died: '12 March 2005',
+          role: 'Your grandfather',
+          facts: ['Hackney 1b 712', 'Shopkeeper', 'Living in Leyton before he married',
+                  'Probate: Brighton, 11 Oct 2005, ref 1952642'],
+          note: 'Confirmed as your grandfather by your father. Your brother Richard may carry his name.' }
+      ],
+      children: [
+        { id: 'u-david-valerie', m: 'Married Dec q. 1979 \u00b7 Bexley 11 255', joins: true,
+          people: [
+            { name: 'David J Bays', sex: 'm', tier: 'dna', born: 'Dec q. 1958', role: 'Your father',
+              cm: '3,439 cM', facts: ['Brentwood 4a 663'],
+              note: 'Corrected me three times in one sitting, and was right three times.' },
+            { name: 'Valerie Enfield', sex: 'f', tier: 'dna', born: '1961', role: 'Your mother',
+              cm: '3,449 cM', facts: ['Surrey Mid-Eastern 5g 389', 'Youngest of three sisters'],
+              note: 'Seven statements, seven index confirmations. Not once contradicted by a record.' }
+          ],
+          children: [
+            { id: 'p-catherine', people: [{ name: 'Catherine Bays', tier: 'oral',
+                born: '26 Jan 1981', died: '1981', sex: 'f', role: 'Your sister',
+                note: 'The eldest of the five. Her date of birth comes from the death index, which has carried it since 1969: born 26 January 1981, age at death 0, registered in the Jan to Mar quarter of 1981 at Lambeth, GRO volume 14 page 0017. She is the only Catherine Bays in the index across 1979 to 1981. The year was remembered as 1980 and confirmed as 1981 by Michael on 30 Dec 2026.' }] },
+            { id: 'u-michael-connie', you: true, m: 'Married 2013',
+              people: [
+                { name: 'Michael Bays', tier: 'dna', born: '1982', sex: 'm', role: 'You',
+                  note: 'Both parents tested, which is why every match on this tree could be sorted to a side.' },
+                { name: 'Connie Bays', tier: 'oral', sex: 'f', role: 'Your wife',
+                  note: 'Married 2013. Birth year and maiden name not yet recorded.' }
+              ],
+              children: [
+                { id: 'p-aidan',  people: [{ name: 'Aidan Bays',  tier: 'oral', born: '2014', sex: 'm' }] },
+                { id: 'p-torin',  people: [{ name: 'Torin Bays',  tier: 'oral', born: '2017', sex: 'm' }] },
+                { id: 'p-shea',   people: [{ name: 'Shea Bays',   tier: 'oral', sex: 'm', born: '2018', }] },
+                { id: 'p-rory',   people: [{ name: 'Rory Bays',   tier: 'oral', sex: 'm', born: '2023', }] }
+              ] },
+            { id: 'u-jonathan-sarah', m: 'Married 2010',
+              people: [
+                { name: 'Jonathan David Bays', tier: 'oral', born: 'February 1985', sex: 'm',
+                  role: 'Brother', facts: ['Has not tested'],
+                  note: 'Not in the match list. He would carry stretches of DNA his brothers do not, so he may match people none of you match.' },
+                { name: 'Sarah Bays', tier: 'oral', sex: 'f',
+                  note: 'Married 2010. Birth year and maiden name not yet recorded.' }
+              ],
+              children: [
+                { id: 'p-eva',    people: [{ name: 'Eva Bays',    tier: 'oral', sex: 'f', note: 'Birth year not yet recorded.' }] },
+                { id: 'p-amelia', people: [{ name: 'Amelia Bays', tier: 'oral', sex: 'f', note: 'Birth year not yet recorded.' }] }
+              ] },
+            { id: 'u-richardb-charlotte', m: 'Married 2011',
+              people: [
+                { name: 'Richard Bays', tier: 'dna', born: '1986', cm: '2,618 cM', sex: 'm', role: 'Brother',
+                  note: 'Named for your grandfather, who died in 2005.' },
+                { name: 'Charlotte Bays', tier: 'oral', sex: 'f',
+                  note: 'Married 2011. Birth year and maiden name not yet recorded.' }
+              ],
+              children: [
+                { id: 'p-abigail', people: [{ name: 'Abigail Bays', tier: 'oral', born: '2007', sex: 'f',
+                    note: 'Born before the 2011 marriage, which the index would show as a birth registered to the mother.' }] },
+                { id: 'p-jackb',   people: [{ name: 'Jack Bays',    tier: 'oral', born: '2008', sex: 'm',
+                    note: 'The fourth Jack-or-John in this tree: John Bays, Jack Enfield, John J A Bays.' }] },
+                { id: 'p-molly',   people: [{ name: 'Molly Bays',   tier: 'oral', born: '2013', sex: 'f' }] },
+                { id: 'p-belle',   people: [{ name: 'Belle Bays',   tier: 'oral', born: '2017', sex: 'f' }] }
+              ] },
+            { id: 'u-stephen-louise', m: '',
+              people: [
+                { name: 'Stephen Bays', tier: 'dna', born: '1988', cm: '2,625 cM', sex: 'm', role: 'Brother' },
+                { name: 'Louise Patnell', tier: 'oral', sex: 'f',
+                  note: 'Mother of Stephen\u2019s four children. No marriage recorded, and none claimed \u2014 the bar is dotted for that reason, not because a record is missing.' }
+              ],
+              children: [
+                { id: 'p-georgeb',  people: [{ name: 'George Bays',   tier: 'oral', sex: 'm', note: 'Birth year not yet recorded.' }] },
+                { id: 'p-henryb',   people: [{ name: 'Henry Bays',    tier: 'oral', sex: 'm', note: 'Birth year not yet recorded.' }] },
+                { id: 'p-scarlett', people: [{ name: 'Scarlett Bays', tier: 'oral', sex: 'f', note: 'Birth year not yet recorded.' }] },
+                { id: 'p-ralph',    people: [{ name: 'Ralph Bays',    tier: 'oral', born: '2026', sex: 'm',
+                    note: 'The youngest person on this tree, and the only one born since the research began.' }] }
+              ] }
+          ] },
+        { id: 'p-graham', people: [{ name: 'Graham J Bays', sex: 'm', tier: 'index', born: '1960',
+            role: 'Your uncle', facts: ['Bromley 5b 351'],
+            note: 'Your father confirms Graham is his only sibling — which also means the index search for that sibship was complete.' }] }
+      ] },
+
+    { id: 'p-leonard', people: [{ name: 'Leonard C Bays', sex: 'm', tier: 'index', born: '1931',
+        facts: ['Hackney 1b 646'], role: 'Great-uncle' }] },
+    { id: 'p-aliceh', people: [{ name: 'Alice H J Bays', sex: 'f', tier: 'index', born: '1937',
+        facts: ['Finsbury 1b 696'], role: 'Great-aunt' }] },
+
+    { id: 'u-grace-buglass', m: 'Married 1964 · Essex S.W. 5a 425',
+      people: [
+        { name: 'Grace E Bays', sex: 'f', tier: 'index', born: '1944', role: 'Great-aunt',
+          facts: ['Essex S.W. 4a 203'],
+          note: 'The whole of your father\u2019s side was reached through her. Her surname in her daughter\u2019s birth entry was the first thread.' },
+        { name: 'Raymond W Buglass', sex: 'm', tier: 'index', role: 'Married in',
+          note: 'Married into the family, so he is no blood relation to you. I wrongly floated his Northumbrian surname as an explanation for your northern DNA — it cannot be.' }
+      ],
+      children: [
+        { id: 'p-richardbug', people: [{ name: 'Richard R Buglass', sex: 'm', tier: 'index', born: '1965',
+            facts: ['Waltham Forest 5e 680'], role: 'Your father\u2019s cousin' }] },
+        { id: 'p-jacqueline', people: [{ name: 'Jacqueline Buglass', sex: 'f', tier: 'dna', born: '1967',
+            cm: '515 cM', role: 'Your 1C1R', facts: ['Rochford 4a 1692'],
+            note: 'The match that opened this entire side. Everything above her was found by working backwards from her birth entry.' }] }
+      ] }
+  ]
+},
+
+{
+  id: 'u-reeves-spitalfields', side: 'pat',
+  m: 'Married \u2014 date not yet sought',
+  people: [
+    { name: 'Henry George Reeves', sex: 'm', tier: 'index', born: 'c. 1852', role: '3\u00d7 great-grandfather',
+      facts: ['Head of 7 White Row, Spitalfields, 1921'],
+      note: 'Named by the 1921 census, 25 Dec 2026. He was 69, and the respondent for the household.' },
+    { name: 'Jane Ann Reeves', sex: 'f', tier: 'index', born: 'c. 1863', role: '3\u00d7 great-grandmother',
+      facts: ['Wife, 58 in 1921'] }
+  ],
+  children: [
+    { id: 'u-minnie-reeves',
+      m: 'Single in 1921 \u2014 no marriage found',
+      people: [
+        { name: 'Minnie Reeves', sex: 'f', tier: 'index', born: '1891, Hampshire', role: '2\u00d7 great-grandmother',
+          facts: ['Single, 30, in 1921', 'Living in her parents\u2019 house'],
+          note: 'The census records her as Single with two children in the house, both entered as grandchildren of the head and both carrying Reeves \u2014 her name, not a father\u2019s. No father is named anywhere in the return, so Lily\u2019s paternal line is, for now, a wall.' }
+      ],
+      children: [
+        { id: 'p-lily-ref', ref: 'u-lattimore-reeves',
+          people: [{ name: 'Lily Reeves', sex: 'f', tier: 'index', born: '1910',
+            role: 'Your great-grandmother', facts: ['11 in 1921'],
+            note: 'Aged 11 at 7 White Row. She married William Lattimore in Stepney twenty years later, in the district she grew up in.' }] },
+        { id: 'p-bertram-r', people: [{ name: 'Bertram Edmund Reeves', sex: 'm', tier: 'index', born: '1912, Hampshire',
+            facts: ['9 in 1921', 'Died 1983'], role: 'Lily\u2019s brother',
+            note: 'Lily\u2019s brother, and the reason the DNA cluster exists: sarah reeves and Louise Said both descend from him, through Colin Fredrick Reeves and Jacqueline Reeves.' }] }
+      ] }
+  ]
+},
+
+{
+  id: 'u-lattimore-reeves', side: 'pat',
+  m: 'Married Sep q. 1930 · Stepney 1c 567',
+  people: [
+    { name: 'William J Lattimore', sex: 'm', tier: 'index', born: '1 Feb 1903, Shoreditch', role: 'Great-grandfather',
+      facts: ['Tea blender'],
+      note: 'Tea came through Mincing Lane; timber through the docks. Both your great-grandfathers worked the same port economy.' },
+    { name: 'Lily Reeves', sex: 'f', tier: 'index', born: 'Jan–Mar 1910, South Stoneham, Hampshire', role: 'Great-grandmother' }
+  ],
+  children: [
+    { id: 'p-rose-ref', ref: 'u-richard-rose',
+      people: [{ name: 'Rose Margaret Lattimore', sex: 'f', tier: 'index', born: '19 November 1930',
+        role: 'Your grandmother', facts: ['Married Richard Bays, 1950'],
+        note: 'Born three months after her parents married.' }] },
+    { id: 'p-hazel', people: [{ name: 'Hazel Lattimore', sex: 'f', tier: 'index', born: 'Sep q. 1932',
+        facts: ['Finsbury 1b 801 — twin of Mary'], role: 'Great-aunt' }] },
+    { id: 'u-mary-l', m: 'Married \u2014 not sought',
+      people: [{ name: 'Mary Lattimore', sex: 'f', tier: 'index', born: 'Sep q. 1932',
+        facts: ['Finsbury 1b 801 \u2014 twin', 'Living'], role: 'Great-aunt',
+        note: 'Hazel\u2019s twin, not Rose\u2019s \u2014 the pair share a birth quarter and an index page, and Rose was born two years earlier. Not to be approached as a source. Her grandson Adam has tested, which is how this corner of the tree got its evidence.' }],
+      children: [
+        { id: 'p-adam-parent', people: [{ name: 'Adam\u2019s parent', tier: 'open', unknown: true,
+            role: 'David\u2019s first cousin',
+            note: 'Mary\u2019s child and Adam\u2019s father or mother. Not yet named \u2014 the one step still missing on this line.' }],
+          children: [
+            { id: 'p-adam-h', people: [{ name: 'Adam Hossack', sex: 'm', tier: 'dna', role: 'DNA match',
+                facts: ['468 cM to David', '1C1R to David', '2nd cousin to Michael'],
+                note: 'Great-grandson of William Lattimore and Lily Reeves, through Mary. He matches the Reeves cousins because Lily is his great-grandmother too \u2014 which is exactly what misled me into moving him off this branch.' }] }
+          ] }
+      ] },
+    { id: 'p-williamt', people: [{ name: 'William T Lattimore', sex: 'm', tier: 'index', born: '1935',
+        facts: ['Bethnal Green 1c 132'], role: 'Great-uncle' }] },
+    { id: 'p-thomasg', people: [{ name: 'Thomas G Lattimore', sex: 'm', tier: 'index', born: '1937',
+        facts: ['Stepney 1c 191'], role: 'Great-uncle' }] },
+    { id: 'p-shirley', people: [{ name: 'Shirley Lattimore', sex: 'f', tier: 'index', born: '1939',
+        facts: ['Stepney 1c 311'], role: 'Great-aunt' }] },
+    { id: 'p-robert', people: [{ name: 'Robert Lattimore', sex: 'm', tier: 'index', born: '1945',
+        facts: ['Ilford 4a 484'], role: 'Great-uncle' }] }
+  ]
+},
+
+/* ──────────────── MOTHER'S SIDE ──────────────── */
+{
+  id: 'u-wh-enfield', side: 'mat',
+  m: 'Married Jul–Sep 1842 · Medway 5 419',
+  flag: 'Chatham, Kent — opened 30 Dec 2026, four generations in one sitting.',
+  people: [
+    { name: 'William Henry Enfield', sex: 'm', tier: 'index', born: 'c. 1821, Chatham',
+      role: 'Your 3× great-grandfather',
+      facts: ['Born and lived at Chatham', 'Married at 21', '1851 HO107/1610 f.459 p.9', '1871 RG10/905 f.36 p.33'],
+      note: 'Found 30 Dec 2026 by walking the Enfield line backwards through four censuses. He is the head of the house at Chatham in 1851, 1861 and 1871, born there about 1821 and never recorded anywhere else. '
+      + 'The marriage was pinned by elimination: no Enfield groom marries anywhere in Kent between 1846 and 1858, so the sweep was widened, and the only Kent candidate is WILLIAM HENRY ENFIELD, July to September quarter 1842, Medway, volume 5 page 419. '
+      + 'He was twenty-one, and his eldest son George was born within the year.' },
+    { name: 'Sarah Elizabeth Valley', sex: 'f', tier: 'index', born: 'c. 1823',
+      role: 'Your 3× great-grandmother',
+      facts: ['Sarah E. in every census', 'Maiden name from the index page'],
+      note: 'The census calls her only Sarah E., aged 28 in 1851 and 57 in 1881. The maiden name comes from reading index page 5/419 itself, which carries eight names and therefore four marriages: '
+      + 'James Brandish, John Caison, Maria Carter, William Henry Enfield, Isaac Faulkner, Israel Gillard, Charlotte Hadsley and SARAH ELIZABETH VALLEY. '
+      + 'Of the three women on the page she is the only Sarah, and the only one whose forenames are Sarah Elizabeth. '
+      + 'Before 1912 the index does not pair husband to wife, so this is an identification by elimination on one page, not a stated fact — strong, but a certificate would be needed to close it.' }
+  ],
+  childNote: 'Seven children across the 1851 and 1871 returns; the two eldest girls had left home by 1871.',
+  children: [
+    { id: 'p-george-e1', people: [{ name: 'George Enfield', sex: 'm', tier: 'index', born: 'c. 1843',
+        note: 'Eight in 1851, and born within a year of the 1842 wedding — which is part of why that marriage is taken to be this couple’s.' }] },
+    { id: 'p-sarah-e1', people: [{ name: 'Sarah Enfield', sex: 'f', tier: 'index', born: 'c. 1845' }] },
+    { id: 'p-maryann-e1', people: [{ name: 'Mary Ann Enfield', sex: 'f', tier: 'index', born: 'c. 1847' }] },
+    { id: 'p-herbert-e1', people: [{ name: 'Herbert Enfield', sex: 'm', tier: 'index', born: 'c. 1850' }] },
+    { id: 'p-kitty-e1', people: [{ name: 'Kitty Enfield', sex: 'f', tier: 'index', born: 'c. 1857' }] },
+    { id: 'p-rose-e1', people: [{ name: 'Rose Enfield', sex: 'f', tier: 'index', born: 'c. 1859',
+        note: 'Her name comes down the line: her brother Jonathan called a daughter Rose too.' }] },
+    { id: 'p-jonathansr-ref', ref: 'u-jonathan-lucy',
+      people: [{ name: 'Jonathan Enfield', sex: 'm', tier: 'index', born: 'Jul–Sep 1861, Medway',
+        role: 'Your great-great-grandfather', facts: ['Blacksmith'] }] }
+  ]
+},
+
+{
+  id: 'u-jonathan-lucy', side: 'mat',
+  m: 'Married Apr–Jun 1889 · Maidstone 2a 1099',
+  flag: 'His second marriage. Maidstone, Kent — a blacksmith’s house of eight children.',
+  people: [
+    { name: 'Jonathan Enfield', sex: 'm', tier: 'index', born: 'Jul–Sep 1861, Medway',
+      role: 'Your great-great-grandfather',
+      facts: ['Born Chatham, Kent', 'Blacksmith, like nobody after him', 'Married twice',
+              '5 Foley Street, Maidstone, 1911', '1901 RG13/766 f.137 p.21 sch 148', '1911 RG14 piece 4141'],
+      note: 'Named 30 Dec 2026 from the 1901 census, which indexes his son Jonathan with both parents. He is the only Jonathan Enfield registered in England in 1860–1862 — July to September quarter 1861, Medway — and he is in four censuses, '
+      + 'aged 10 at Chatham in 1871, 20 and already a blacksmith in his father’s house in 1881, and the head of his own at Maidstone in 1891, 1901 and 1911, still a blacksmith at 49. '
+      + 'The censuses say about 1862 from his age; the birth index says 1861, and the index wins. '
+      + 'He married TWICE. The index holds exactly two Jonathan Enfield marriages in the whole country: July to September 1881 at Medway, when he was twenty, and April to June 1889 at Maidstone. '
+      + 'The seven-year gap in his children — George born about 1883, then nothing until Sarah in 1890 — falls either side of the second wedding, so George is a half-brother to the rest. '
+      + 'The first wife is not settled: page 2a 803 carries four names, Ann Dann, Jonathan Enfield, Sophy Margaret Kimber and George William King, and before 1912 the index does not say who married whom.' },
+    { name: 'Lucy Ellen Chittenden', sex: 'f', tier: 'index', born: 'c. 1866',
+      role: 'Your great-great-grandmother',
+      facts: ['Née Chittenden — from the index page', '45 in 1911'],
+      note: 'Her maiden name came out cleanly on 30 Dec 2026. Index page 2a 1099 carries exactly two names — LUCY ELLEN CHITTENDEN and Jonathan Enfield — so the page is one marriage and the pairing is forced. '
+      + 'The 1911 return gives her in full as Lucy Ellen Enfield, 45; in 1891 the transcriber reads her as “Lorie E”, which is why no search on Lucy had reached her. '
+      + 'Chittenden is a Kentish name, thick on the ground around Maidstone. She named a daughter after herself.' }
+  ],
+  childNote: 'Eight children in the 1901 return, plus a nephew raised with them.',
+  children: [
+    { id: 'p-georgejr-e', people: [{ name: 'George Enfield', sex: 'm', tier: 'index', born: 'c. 1883',
+        role: 'Half-great-uncle',
+        note: 'Eighteen in 1901, and born six years before his father married Lucy Ellen. A son of the first marriage, and so a half-brother to the others.' }] },
+    { id: 'p-saraha-e', people: [{ name: 'Sarah A Enfield', sex: 'f', tier: 'index', born: 'c. 1890',
+        note: 'Born the year after the wedding, and the eldest of Lucy Ellen’s.' }] },
+    { id: 'p-williamh-e', people: [{ name: 'William Henry Enfield', sex: 'm', tier: 'index', born: 'c. 1891',
+        note: 'Transcribed “Wilbiantt” in 1901, which is how he stayed hidden; the 1911 return gives him plainly as William Henry, 20 — named for his grandfather.' }] },
+    { id: 'p-rosejr-e', people: [{ name: 'Rose Enfield', sex: 'f', tier: 'index', born: 'c. 1893',
+        note: 'Named for her father’s sister.' }] },
+    { id: 'p-herbertjr-e', people: [{ name: 'Herbert Enfield', sex: 'm', tier: 'index', born: 'c. 1895',
+        note: 'Named for his father’s brother.' }] },
+    { id: 'p-jonathanjr-ref', ref: 'u-enfield-holmes',
+      people: [{ name: 'Jonathan Enfield', sex: 'm', tier: 'index', born: '8 Feb 1897, Maidstone',
+        role: 'Your great-grandfather', facts: ['Watchmaker’s apprentice at 14'] }] },
+    { id: 'p-louie-e', people: [{ name: 'Lucy Ellen Enfield', sex: 'f', tier: 'index', born: 'c. mid-1900',
+        note: 'Eight months old in the 1901 return, where she is written Louie E; ten and in full as Lucy Ellen in 1911. Named for her mother.' }] },
+    { id: 'p-edwardc-e', people: [{ name: 'Edward Charles Enfield', sex: 'm', tier: 'index', born: 'c. 1902',
+        note: 'Nine in 1911, the youngest.' }] },
+    { id: 'p-franke-e', people: [{ name: 'Frank Edgar Enfield', sex: 'm', tier: 'index', born: 'c. 1890',
+        role: 'Nephew, raised in the house',
+        note: 'Entered as a nephew in both returns, but under two surnames: Frank E KEMP, 12, in 1901, and Frank Edgar ENFIELD, 21, in 1911. Kemp is very likely the name of whichever sister married out, and he is the one loose thread in this household.' }] }
+  ]
+},
+
+{
+  id: 'u-enfield-holmes', side: 'mat',
+  m: 'Married Jun q. 1921 \u00b7 Maidstone 2a 1873',
+  people: [
+    { name: 'Jonathan Enfield', sex: 'm', tier: 'index', born: '8 Feb 1897', role: 'Great-grandfather',
+      facts: ['Born Maidstone, Kent', 'Watchmaker\u2019s apprentice at 14', 'Maidstone 2a 1873',
+              '1901 RG13/766 f.137 p.21', '1911 RG14 piece 8073, Watlington'],
+      note: 'Named 23 December 2026. The marriage index was never searched until then \u2014 Holmes had been sitting in the tree for hours as a maiden name with no husband attached to it. '
+      + 'His own parents came back on 30 Dec 2026, and with them three generations above him: he is the fourth child of Jonathan Enfield, blacksmith of Maidstone, and Lucy Ellen Chittenden. '
+      + 'He is in the 1901 census at Maidstone, aged 4, one of eight children. '
+      + 'And in 1911, aged fourteen, he is nowhere near Kent: he is a BOARDER at High Street, Watlington, Oxfordshire, in the house of Thomas and Harriet Micklewright, entered as a WATCHMAKER\u2019S APPRENTICE. '
+      + 'A blacksmith\u2019s son sent seventy miles to learn a fine trade. (The 1911 transcription records his sex as female, which is wrong in every other record.) '
+      + 'One loose end: his birth is registered in the April to June quarter of 1897, while his date of birth is 8 February. A February birth should fall in the first quarter, so either the registration was late or the date carried in this tree is a little out.' },
+    { name: 'Alice V L Holmes', sex: 'f', tier: 'index', born: '11 Jun 1897', role: 'Great-grandmother',
+      facts: ['Maidstone 2a 1873'],
+      note: 'Her own index entry gives the husband\u2019s surname as \u201cInfield\u201d, so searching Holmes against Enfield returns nothing. She was found by searching the index page itself, which carries exactly two couples.' }
+  ],
+  children: [
+    { id: 'u-stella-bartram', m: 'Married 1947 · Tonbridge 5b 1953',
+      people: [
+        { name: 'Stella E Enfield', sex: 'f', tier: 'index', born: 'Sep q. 1922',
+          facts: ['Maidstone 2a 1559'], role: 'Great-aunt' },
+        { name: 'Laurence W Bartram', sex: 'm', tier: 'index', born: '28 Jan 1925', died: '2001', role: 'Married in',
+          facts: ['Tonbridge 5b 1953'],
+          note: 'Named 24 Dec 2026 by opening the index page for a marriage whose reference had been sitting in this file unexamined. He was simply \u201cBartram\u201d until then. '
+          + 'Dated 30 Dec 2026: LAURENCE WILLIAM BARTRAM, born 28 January 1925, died June 2001 at Tunbridge Wells. He is the only exact match in the death index, '
+          + 'and he died in the same corner of Kent where he married in 1947 \u2014 Tunbridge Wells and Tonbridge being neighbours. The W of the marriage index is William.' }
+      ],
+      children: [
+        { id: 'p-stellap', people: [{ name: 'Stella P Bartram', sex: 'f', tier: 'index', born: '1949',
+            facts: ['Tonbridge 5b 1287'], role: 'Your mother\u2019s cousin',
+            note: 'A candidate for the unplaced 421 cM match.' }] },
+        { id: 'p-priscilla', people: [{ name: 'Priscilla A Bartram', sex: 'f', tier: 'index', born: '1951',
+            facts: ['Tonbridge 5b 1216'], role: 'Your mother\u2019s cousin' }] },
+        { id: 'p-ianw', people: [{ name: 'Ian W Bartram', sex: 'm', tier: 'index', born: '1958',
+            facts: ['Tonbridge 5b 1305'], role: 'Your mother\u2019s cousin' }] }
+      ] },
+    { id: 'p-betty', people: [{ name: 'Betty E Enfield', sex: 'f', tier: 'index', born: 'Jun q. 1925',
+        facts: ['Maidstone 2a 1503'], role: 'Great-aunt',
+        note: 'No marriage found under the Enfield surname, 1940\u20131962.' }] },
+
+    { id: 'u-jack-margaret', m: 'Married Jun q. 1949 · Lewisham 5d 41',
+      people: [
+        { name: 'Jack Enfield', sex: 'm', tier: 'index', born: 'Dec q. 1926', role: 'Your grandfather',
+          facts: ['Maidstone 2a 1379'],
+          note: 'Your mother thought Sevenoaks; his own records said Maidstone, and the index agrees. There is no Enfield birth at Sevenoaks in 1926 at all.' },
+        { name: 'Margaret Fulbrook', sex: 'f', tier: 'index', born: 'Sep q. 1928', role: 'Your grandmother',
+          facts: ['Bromley 2a 960', 'Indexed "Fulbrook", one L', 'Twin of Minnie'],
+          note: 'She married at Lewisham 5d page 41. Her twin married at Lewisham 5d page 40 — the same quarter, one page apart.' }
+      ],
+      children: [
+        { id: 'p-jacq-enf', people: [{ name: 'Jacqueline Enfield', sex: 'f', tier: 'index', born: '1952',
+            facts: ['Lambeth 5c 1502'], role: 'Your aunt' }] },
+        { id: 'p-diane', people: [{ name: 'Diane M Enfield', sex: 'f', tier: 'index', born: '1957',
+            facts: ['Bromley 5b 272'], role: 'Your aunt' }] },
+        { id: 'p-valerie-ref', ref: 'u-david-valerie',
+          people: [{ name: 'Valerie Enfield', sex: 'f', tier: 'dna', born: '1961', role: 'Your mother',
+            cm: '3,449 cM', note: 'The youngest of three. I built four generations before thinking to ask whether she had sisters.' }] }
+      ] }
+  ]
+},
+
+{
+  id: 'u-isaac-harris', side: 'mat',
+  m: 'No wife in the house in 1851',
+  flag: 'Thatcham, 1851 \u2014 and the Fulbrooks are already in the room.',
+  people: [
+    { name: 'Isaac Harris', sex: 'm', tier: 'index', born: 'c. 1793, Thatcham', role: '4\u00d7 great-grandfather',
+      facts: ['Head, Thatcham, 1851', 'HO107/1685 f.83 p.24 sch.105'],
+      note: 'Eliza\u2019s father, and the reason there is an Isaac Fulbrook at all \u2014 she named her son after him. Publican at the New Inn, Chapel Street, Thatcham, in 1841 \u2014 the same pub Bartholomew Fulbrook keeps in 1861, so the trade passed between the families as well as the blood. He headed the house with three grown daughters and no wife recorded; David\u2019s tree explains the silence on 29 Dec 2026, giving his wife as Sarah Wise, 1805\u20131836, dead when Eliza was five. Uncited, but it fits exactly. The 1841 return also holds Richard Harris, 80 \u2014 born about 1760, almost certainly his father, and a generation further back than I had.' },
+    { name: 'Hannah Fulbrook', sex: 'f', tier: 'index', born: 'c. 1801', role: 'Lodger 1841, housekeeper 1851', unknown: true,
+      facts: ['At the New Inn, 1841', 'Housekeeper in the Harris house, 1851'],
+      note: 'A Fulbrook under the Harris roof for ten years before the families married. Lodging at the New Inn in 1841 at 35, keeping house for Isaac Harris in 1851 at 50 \u2014 both returns verified 29 Dec 2026, and the ages agree once 1841\u2019s rounding down to a five is allowed for. That is no longer a coincidence. But David\u2019s tree makes Bartholomew\u2019s mother Ann Jenkins, c. 1801 \u2014 the same birth year, the same married surname, and Hannah and Ann are the same name. Either they are one woman or two, and the 1851 returns for William Fulbrook and Ann Jenkins would settle it. Unresolved.' }
+  ],
+  children: [
+    { id: 'p-sarah-h', people: [{ name: 'Sarah Harris', sex: 'f', tier: 'index', born: 'c. 1830' }] },
+    { id: 'p-eliza-ref', ref: 'u-bartholomew',
+      people: [{ name: 'Eliza Harris', sex: 'f', tier: 'index', born: 'c. 1831',
+        role: 'Your 3\u00d7 great-grandmother', facts: ['20 and unmarried in 1851'] }] },
+    { id: 'p-elizabeth-h', people: [{ name: 'Elizabeth Harris', sex: 'f', tier: 'index', born: 'c. 1833' }] }
+  ]
+},
+
+{
+  id: 'u-kelsey', side: 'mat',
+  m: '',
+  flag: 'Thatcham, Berkshire \u2014 the line back to Elizabeth I. One uncited index underneath all of it; not one page read in the register.',
+  people: [
+    { name: 'Thomas Kelsey', sex: 'm', tier: 'index', born: 'Thatcham', role: 'Your 11\u00d7 great-grandfather',
+      note: 'Named as the father on Anne Kelsey\u2019s 1565 baptism. Nothing else known of him.' },
+    { name: 'Agnes Hoobes', sex: 'f', tier: 'open', born: 'Thatcham', role: 'Your 11\u00d7 great-grandmother', unknown: true,
+      note: 'Not in the baptism index, which names the father alone. She comes only from the member tree David copied \u2014 no record behind her at all.' }
+  ],
+  children: [
+    { id: 'u-fulbrook-kelsey', m: '',
+      people: [
+        { name: 'William Fulbrook', sex: 'm', tier: 'index', born: 'Thatcham', role: 'Your 10\u00d7 great-grandfather',
+          note: 'Named as Phillipp\u2019s father on the 1594 baptism. His own baptism has not been looked for.' },
+        { name: 'Anne Kelsey', sex: 'f', tier: 'index', born: 'bapt. 11 Oct 1565, Thatcham', role: 'Your 10\u00d7 great-grandmother',
+          facts: ['Daughter of Thomas Kelsey'],
+          note: 'The oldest dated person on this tree. Baptised at Thatcham on 11 October 1565, in the seventh year of Elizabeth I. David\u2019s tree gives the same day \u2014 and on 29 Dec 2026 that stopped being corroboration. He took it from an Ancestry member tree called \u201cfulbrook Family Tree\u201d, which cites this very index. His copy and my search are one source, not two.' }
+      ],
+      children: [
+        { id: 'u-philip', m: '',
+          people: [
+            { name: 'Phillipp Fulbrook', sex: 'm', tier: 'index', born: 'bapt. 14 Mar 1594, Thatcham', role: 'Your 9\u00d7 great-grandfather',
+              facts: ['Son of William', 'Two wives'],
+              note: 'Baptised 14 March 1594. He is the weak joint in this chain: his son William is baptised in 1657, which would make him 63. David\u2019s tree gives him two wives, Anne Knight and Elizabeth Puckeridge, and a second marriage late in life would account for it \u2014 but so would a missing generation. The register would show which.' },
+            { name: 'Anne Knight', sex: 'f', tier: 'open', unknown: true, role: 'Your 9\u00d7 great-grandmother',
+              note: 'From the member tree, not a record. A second wife, Elizabeth Puckeridge, is given there too, and which of them was William\u2019s mother is not established.' }
+          ],
+          children: [
+            { id: 'p-william-1657', people: [{ name: 'William Fullbrooke', sex: 'm', tier: 'index', born: '23 July 1657, Thatcham', role: 'Your 8\u00d7 great-grandfather',
+                facts: ['Son of Philip Fullbrooke'],
+                note: 'Verified 29 Dec 2026 to the exact day: 23 July 1657, Thatcham, father Philip. David\u2019s tree gives the identical date.' }],
+              children: [
+                { id: 'p-richard-1692', people: [{ name: 'Richard Fulbrooke', sex: 'm', tier: 'index', born: '31 Dec 1692, Thatcham', died: '31 March 1776', role: 'Your 7\u00d7 great-grandfather',
+                    facts: ['Son of William'],
+                    note: 'The index gives 31 December 1692; David\u2019s tree gives 17 December. A fortnight apart, which is the usual gap between a birth and its baptism \u2014 so the two probably record the same child at the two ends of the same fortnight.' }],
+                  children: [
+                    { id: 'p-barth-1731', people: [{ name: 'Bartholomew Fulbrook', sex: 'm', tier: 'index', born: '24 Aug 1731, Thatcham', died: '29 March 1813', role: 'Your 6\u00d7 great-grandfather',
+                        facts: ['Son of Richard', 'Married 13 Feb 1759, Thatcham'],
+                        note: 'In the index to the exact day, father Richard. He is where the name Bartholomew enters the family, and it runs for four more generations. His marriage is indexed too \u2014 13 Feb 1759 at Thatcham, to a Hannah. \u26a0\ufe0f The member tree behind all this gives him two women, Hannah Sargood and Hannah Bryant, and hangs the same son on both of them. That is an unresolved duplicate in the source, not a second marriage I have evidence for.' }],
+                      children: [
+                        { id: 'u-barthbryant', m: '',
+                          people: [
+                            { name: 'Bartholomew Bryant Fulbrook', sex: 'm', tier: 'index', born: 'bapt. 25 July 1779, Thatcham', died: 'c. 1839', role: 'Your 5\u00d7 great-grandfather',
+                              note: 'In the baptism index at Thatcham, 25 July 1779, with a mother Hannah. David\u2019s dates, c. 1779 to c. 1839, agree.' },
+                            { name: 'Sarah Wise', sex: 'f', tier: 'open', born: 'c. 1776', died: 'c. 1854', role: 'Your 5\u00d7 great-grandmother', unknown: true,
+                              note: 'From David\u2019s tree. \u26a0\ufe0f Note that he also gives Isaac Harris a wife called Sarah Wise, 1805\u20131836. In a village this size the two could be aunt and niece \u2014 or it could be one record duplicated, which is a classic way for a GEDCOM to go wrong. Untested.' }
+                          ],
+                          children: [
+                            { id: 'u-william-annjenkins', m: '',
+                              people: [
+                                { name: 'William Fulbrook', sex: 'm', tier: 'open', born: 'c. 1802', died: 'c. 1866', role: 'Your 4\u00d7 great-grandfather',
+                                  note: 'From the member tree, untested, no record seen.' },
+                                { name: 'Ann Jenkins', sex: 'f', tier: 'open', born: 'c. 1801', died: 'c. 1867', role: 'Your 4\u00d7 great-grandmother', unknown: true,
+                                  note: 'The member tree makes her Bartholomew\u2019s mother. I had that place filled by Hannah Fulbrook, born the same year, carrying the same married surname \u2014 and Hannah and Ann are the same name. They may be one woman. Unresolved.' }
+                              ],
+                              children: [
+                                { id: 'p-barth1829-ref', ref: 'u-bartholomew',
+                                  people: [{ name: 'Bartholomew Fulbrook', sex: 'm', tier: 'index', born: 'c. 1829, Thatcham',
+                                    note: 'Where this branch joins the tree you already had.' }] }
+                              ] }
+                          ] }
+                      ] }
+                  ] }
+              ] }
+          ] }
+      ] }
+  ]
+},
+{
+  id: 'u-bartholomew', side: 'mat',
+  m: 'Married Jun q. 1859 \u00b7 Islington 1b 368',
+  flag: 'Thatcham, Berkshire \u2014 where the Fulbrooks actually come from.',
+  people: [
+    { name: 'Bartholomew Fulbrook', sex: 'm', tier: 'index', born: 'c. 1829, Thatcham', role: '3\u00d7 great-grandfather',
+      facts: ['Thatcham 1861, 1871, 1881', 'Crown St in 1881'],
+      note: 'Three censuses give his age as 30, 49 and 52. The middle one is wrong \u2014 it gives him and Eliza the identical 49, a known enumerator shortcut \u2014 so c. 1829 from 1861 and 1881, not the c. 1822 first recorded here. His mother was probably the Hannah Fulbrook who lodged at the Harris pub in 1841 and kept house for Eliza\u2019s father in 1851 \u2014 but David\u2019s tree names her Ann Jenkins instead, and the two may be the same woman. Open.' },
+    { name: 'Eliza Harris', sex: 'f', tier: 'index', born: 'c. 1831, Thatcham', role: '3\u00d7 great-grandmother',
+      facts: ['N\u00e9e Harris \u2014 proved', 'Daughter of Isaac Harris', 'Married Jun q. 1859 \u00b7 Islington 1b 368'],
+      note: 'Settled 29 Dec 2026 by the 1851 census: Eliza Harris, 20, daughter, in Isaac Harris\u2019s house at Thatcham, unmarried. She was about five months pregnant with Hannah Maria. Harris was her maiden name, not a first husband\u2019s.' }
+  ],
+  children: [
+    { id: 'p-hannah-h', people: [{ name: 'Hannah Maria Harris', sex: 'f', tier: 'index', born: 'Sep q. 1851',
+        facts: ['Newbury 6 233', 'Eliza\u2019s daughter, not Bartholomew\u2019s'], role: 'Isaac\u2019s half-sister',
+        note: 'Born eight years before the marriage and registered under Harris, her mother\u2019s name. The 1861 and 1871 censuses call her a daughter of the house; the 1881 one calls her a step daughter, which is the household saying she was not Bartholomew\u2019s. By 1881 she appears as Annie Knight, 29 \u2014 same age, same place, married surname. Probable, not proved.' }] },
+    { id: 'p-william-f1', people: [{ name: 'William Fulbrook', sex: 'm', tier: 'index', born: 'c. 1860',
+        note: 'The first child of the marriage, born the year after it.' }] },
+    { id: 'p-harry-f', people: [{ name: 'Harry Fulbrook', sex: 'm', tier: 'index', born: 'c. 1872',
+        note: 'In the 1881 census and not the 1871 one \u2014 born between them. Isaac\u2019s youngest brother.' }] },
+    { id: 'u-isaac-minnie',
+      m: 'Married Jun q. 1886 \u00b7 Lambeth 1d 697',
+      people: [
+        { name: 'Isaac Fulbrook', sex: 'm', tier: 'index', born: '1862, Thatcham', role: '2\u00d7 great-grandfather',
+          facts: ['Boarder at Sevenoaks, 1881', 'Head at Sevenoaks, 1891'],
+          note: 'He is the migration. Born in Thatcham, and by 1881 \u2014 aged nineteen \u2014 boarding in Sevenoaks on his own, 60 miles away. He married a Kent woman and his children were Kentish. The 1881 transcription has him as Furbrook, the 1871 one as Fulbrrok.' },
+        { name: 'Minnie Tobiatha Green', sex: 'f', tier: 'index', born: '1867, Otford, Kent', role: '2\u00d7 great-grandmother',
+          facts: ['N\u00e9e Green', 'Married Jun q. 1886 \u00b7 Lambeth 1d 697'],
+          note: 'Named 29 Dec 2026 by reading her whole index page. She is also where \u201cToby\u201d comes from: her granddaughter Minnie, born 1928, was called Toby all her life. Only three Tobiathas were registered in all England between 1855 and 1880.' }
+      ],
+      children: [
+        { id: 'p-albertb-ref', ref: 'u-fulbrook-chilton',
+          people: [{ name: 'Albert Bartholomew Fulbrook', sex: 'm', tier: 'index', born: '1 Aug 1886, Sevenoaks',
+            role: 'Your great-grandfather', facts: ['Sevenoaks 2a 662', '4 years old in 1891'],
+            note: 'The B was a guess here for a fortnight \u2014 \u201cworth a thought, not a claim\u201d \u2014 and on 30 Dec 2026 it was proved. '
+            + 'His birth registration reads Albert BARTHOLOMEW Fulbrook, Sevenoaks, GRO 2a 662, and his Royal Navy papers give the same name with an exact date, 1 August 1886, and the same birthplace. See his own entry for the full working. '
+            + 'He was named for both sides at once: his grandfather Bartholomew Fulbrook and his uncle Albert Harris Fulbrook.' }] },
+        { id: 'p-elizaa-f', people: [{ name: 'Eliza Ann Fulbrook', sex: 'f', tier: 'index', born: 'Apr–Jun q. 1888, Sevenoaks',
+            role: 'Albert\u2019s sister',
+            note: 'Named for her grandmother. Her full forenames came out of the same search, 30 Dec 2026: the index reads Eliza ANN Fulbrook, April to June quarter 1888, Sevenoaks. '
+            + 'She and Albert are the only two Fulbrook births registered at Sevenoaks in the whole of 1883 to 1889, which is itself a small confirmation that the right family has been found.' }] }
+      ] },
+    { id: 'p-albertharris', people: [{ name: 'Albert Harris Fulbrook', sex: 'm', tier: 'index', born: 'c. 1866',
+        note: 'Isaac\u2019s younger brother, and almost certainly who your great-grandfather Albert was named after.' }] },
+    { id: 'p-ann-f', people: [{ name: 'Ann Fulbrook', sex: 'f', tier: 'index', born: 'c. 1868' }] },
+    { id: 'p-elizae-f', people: [{ name: 'Eliza E Fulbrook', sex: 'f', tier: 'index', born: 'c. 1870' }] }
+  ]
+},
+
+{
+  id: 'u-isabella-chilton', side: 'mat',
+  m: 'Married 9 July 1833 \u00b7 Gateshead, by banns',
+  flag: 'Gateshead, Co. Durham \u2014 read in the Bishop\u2019s Transcript, 29 Dec 2026.',
+  people: [
+    { name: 'William Chilton', sex: 'm', tier: 'index', born: 'c. 1809', role: 'Your 3\u00d7 great-grandfather',
+      facts: ['Labourer 1841, quayside porter 1861', 'Newcastle 1841, Gateshead 1861', 'Married by banns, 9 July 1833', 'Signed with a mark'],
+      note: 'Named 29 Dec 2026 from the 1861 return, where he is 52 and head of the house. Dead by 1881, when Isabella heads it alone. The marriage was found the same day in the Gateshead Bishop\u2019s Transcript: 9 July 1833, by banns, four years before civil registration began \u2014 which is why four searches of the GRO index found nothing. He made a mark rather than signing.' },
+    { name: 'Isabella Chilton', sex: 'f', tier: 'index', born: 'c. 1812', role: 'Your 3\u00d7 great-grandmother',
+      facts: ['N\u00e9e Scott \u2014 proved', 'Head of the house, 1881', 'Cramers Dykes Cottages, Gateshead', 'Signed with a mark'],
+      note: 'N\u00e9e SCOTT, from the register entry, which names her as Isabella Scott of this parish. I had refused to test Scott from her side \u2014 43 candidates, and choosing one would have been a guess dressed as a finding \u2014 so it was settled from his side instead, where a William Chilton marrying at Gateshead is almost unique. Her daughter Isabella Scott Chilton carries the name. A widow heading her own household at 69, with her married son, his wife and their children under her roof.' }
+  ],
+  childNote: 'Eight children now: two found in the 1841 return at Newcastle, six in the 1861 return at Gateshead. The eleven-year gap after the 1833 marriage is closed.',
+  children: [
+    { id: 'p-williamjr-c', people: [{ name: 'William Chilton', sex: 'm', tier: 'index', born: 'c. 1834, Newcastle upon Tyne',
+        facts: ['Aged 7 in 1841'],
+        note: 'The eldest, found 29 Dec 2026 in the 1841 return at All Saints, Newcastle. Born within about a year of the July 1833 wedding, which is part of why that household is taken to be this couple\u2019s. Gone from the house by 1861, when he would be 27. The 1841 census records no relationships, so son is inferred from age, surname and household rather than stated. Chased forward 29 Dec 2026 and lost: no marriage at Gateshead 1855\u20131885 (coverage proved by 44 Smith marriages there), nothing in the 1861 census, and the one William Chilton death at Newcastle belongs to another family. Newcastle was tried too: of three Chilton grooms there in the right years, the 1857 one was born 1830 \u2014 before his parents married \u2014 and the 1883 one in 1862. A third, 16 May 1873 to Jane Maughan, gives neither age nor father and can be neither claimed nor ruled out. He leaves no certain trace after the age of seven.' }] },
+    { id: 'p-thomas-c', people: [{ name: 'Thomas Chilton', sex: 'm', tier: 'index', born: 'c. 1839, Newcastle upon Tyne',
+        facts: ['Aged 2 in 1841'],
+        note: 'Found 29 Dec 2026 in the same 1841 return. Gone from the house by 1861, when he would be 22. As with his brother, son is inferred and not stated \u2014 1841 gives no relationships. Chased forward the same day with the same result: no marriage, no 1861 entry, and the Thomas Chilton who died at Newcastle in 1859 was a son of Miles Brown Chilton, not of this house. The one Thomas Chilton marrying at Newcastle in the right window was born in 1862, twenty-three years too late.' }] },
+    { id: 'p-violet-c', people: [{ name: 'Violet Chilton', sex: 'f', tier: 'index', born: 'c. 1844' }] },
+    { id: 'p-martha-c', people: [{ name: 'Martha Chilton', sex: 'f', tier: 'index', born: 'c. 1851' }] },
+    { id: 'u-horsley-margaret',
+      m: 'Married Dec q. 1876 \u00b7 Newcastle upon Tyne 10b 198',
+      flag: 'Four censuses agree: 1881, 1891, 1901 and 1911. Married at Newcastle, 1876.',
+      people: [
+        { name: 'Horsley Stephen Chilton', sex: 'm', tier: 'index', born: 'c. 1852, Newcastle upon Tyne',
+          role: 'Your great-great-grandfather',
+          facts: ['Stone mason', '1881 RG11/5040 f.36 p.20', 'Died between 1901 and 1911'],
+          note: 'Indexed Harsley in 1891 and Horoley in 1901; the 1881 return gives Horsley Steph, born Newcastle upon Tyne. The same man in all three \u2014 and the reason this line stayed shut, because no search for Horsley reaches Harsley.' },
+        { name: 'Margaret Dixon', sex: 'f', tier: 'index', born: 'c. 1857',
+          role: 'Your great-great-grandmother',
+          facts: ['Married at 19', 'Head of the house by 1911', '53 Hylton St, Sunderland Rd, Gateshead'],
+          note: 'Dixon, found 29 Dec 2026 by reading the whole of index page 10b 198. The page holds four names and two marriages \u2014 Chilton with Dixon, Henry with Kitchen \u2014 and only one Margaret, which is the name Horsley\u2019s wife carries in all four censuses. A widow by 1911, with six of her children still at home.' }
+      ],
+      childNote: 'Eight children across the three returns; the younger ones only appear after 1891.',
+      children: [
+        { id: 'p-margaret-c', people: [{ name: 'Margaret Chilton', sex: 'f', tier: 'index', born: 'c. 1879',
+            note: 'Two in 1881, twelve in 1891, twenty-two in 1901, thirty-three in 1911. She is the thread that ties the four returns to one family.' }] },
+        { id: 'p-maryann-c', people: [{ name: 'Mary Ann Chilton', sex: 'f', tier: 'index', born: 'c. 1881' }] },
+        { id: 'p-william-c', people: [{ name: 'William Chilton', sex: 'm', tier: 'index', born: 'c. 1883',
+            note: 'Willie in 1901.' }] },
+        { id: 'p-emily-c', people: [{ name: 'Emily Chilton', sex: 'f', tier: 'index', born: 'c. 1886' }] },
+        { id: 'p-ethel-ref', ref: 'u-fulbrook-chilton',
+          people: [{ name: 'Ethel Chilton', sex: 'f', tier: 'index', born: 'Jun q. 1890', role: 'Your great-grandmother',
+            facts: ['The only Ethel Chilton registered at Gateshead, 1887\u20131893'],
+            note: 'Recorded as married in April 1911, aged 21, under her maiden name at her mother\u2019s house. Who she had married is not settled.' }] },
+        { id: 'p-maud-c', people: [{ name: 'Maud Chilton', sex: 'f', tier: 'index', born: 'c. 1894' }] },
+        { id: 'p-florence-c', people: [{ name: 'Florence Chilton', sex: 'f', tier: 'index', born: 'c. 1896' }] },
+        { id: 'p-gladys-b', people: [{ name: 'Gladys Bloomfield', sex: 'f', tier: 'index', born: 'c. 1900',
+            note: 'Entered as a daughter in 1901 and as a granddaughter in 1911, under a different surname. One of the elder daughters\u2019 child, raised in the house as a sister.' }] }
+      ] },
+    { id: 'p-isabellas-c', people: [{ name: 'Isabella Scott Chilton', sex: 'f', tier: 'index', born: 'c. 1856',
+        note: 'Still at home, unmarried, in 1881. Her middle name is the best clue to her mother\u2019s maiden name \u2014 and the one that has not been run down.' }] },
+    { id: 'p-dorothye-c', people: [{ name: 'Dorothy E Chilton', sex: 'f', tier: 'index', born: 'c. 1858' }] },
+    { id: 'p-sarahace-c', people: [{ name: 'Sarah A. Chilton', sex: 'f', tier: 'index', born: 'c. 1860',
+        note: 'Indexed as \u201cSarah Ace\u201d, and I took Ace for a surname carried as a middle name, as Horsley and Scott are. It is not. The 1861 page reads \u201cSarah A\u1d9c\u1d49\u201d \u2014 an A with a raised ce, the ordinary contraction for Alice \u2014 and the 1871 return gives her plainly as \u201cSarah A\u201d. The surname Ace does not occur once in Northumberland or Durham across a century of baptisms and marriages. Read as a name rather than checked as a record.' }] }
+  ]
+},
+
+{
+  id: 'u-fulbrook-chilton', side: 'mat',
+  m: 'No marriage in any English index, 1895 to 1922',
+  flag: 'A Kent miner and a Gateshead woman, at 241 Titchfield Terrace, Pegswood.',
+  people: [
+    { name: 'Albert Bartholomew Fulbrook', sex: 'm', tier: 'index', born: '1 Aug 1886', role: 'Great-grandfather',
+      facts: ['Born Sevenoaks, Kent', 'Shop boy', 'Royal Navy 1902\u201318', 'Official number 223368',
+              'Stoker 1st Class, HMS Blanche', 'At the Battle of Jutland',
+              'Ran twice \u00b7 surrendered under amnesty', 'Invalided out, 8 Dec 1918',
+              'Dyspepsia \u00b7 Dreadnought Hospital, Apr 1918',
+              'Star, British War and Victory medals', 'Silver War Badge 33323',
+              'Pensioned at Thornley, Co. Durham',
+              'Coal miner, hewer', 'Pegswood Colliery',
+              '1921 census RG15/25702 ED30 Sch137'],
+      note: 'Named 25 Dec 2026 from the 1921 census, head of the house at 241 Titchfield Terrace. A Kentish man in a Northumberland pit village \u2014 which is why no Fulbrook ever married in Northumberland, and why the surname belongs to the south. He took the family back to Kent in the 1920s: Gladys is registered at Bromley in 1927. '
+      + 'The B was proved to be BARTHOLOMEW on 30 Dec 2026, from three sources that do not depend on one another. '
+      + 'His own birth registration: Albert Bartholomew Fulbrook, July to September quarter 1886, Sevenoaks, Kent, GRO volume 2a page 662 \u2014 and he is the only Albert registered at Sevenoaks under either spelling of the name between 1883 and 1889. '
+      + 'His Royal Navy service register, TNA ADM 188 piece 393: Albert Bartholomew Fulbrook, born 1 AUGUST 1886 at Sevenoaks, Kent, official number 223368, who joined the training ship Impregnable on 17 November 1902 at sixteen and left the service from Pembroke on 8 December 1918. '
+      + 'And the Battle of Jutland crew lists: the same name, the same birth date, the same official number 223368, STOKER 1ST CLASS aboard H.M.S. BLANCHE, marked \u201cindividual confirmed at the Battle of Jutland\u201d (ADM 188/393/223368). '
+      + 'A birth on 1 August registers in the September quarter, so the register and the Navy agree exactly. '
+      + 'One correction falls out of it: the 1921 census gives his age as 34 years and 6 months, which would put his birth in December 1886. He was in fact 34 years and 10 months that day. '
+      + 'The grandfather he was named for was Bartholomew Fulbrook; the uncle was Albert Harris Fulbrook. He carried both names. '
+      + 'On 30 Dec 2026 the service register itself was read, page 368 of ADM 188 piece 393. It opens in a clerk\u2019s hand: Date of Birth 1 August 1886, Place of Birth Sevenoaks Kent, Occupation \u2014 SHOP BOY, struck through and amended later to \u201cMiner, Group 3\u201d. '
+      + 'He was five feet five and three quarter inches, brown hair, blue eyes, fresh complexion, no scars or marks. Portsmouth division, stamped out and replaced by Chatham when he joined Albion on 2 April 1906. '
+      + 'His twelve-year continuous service engagement begins on 1 AUGUST 1904 \u2014 his eighteenth birthday, which is a fourth sighting of the date. '
+      + 'He went Boy 2nd Class, Boy 1st Class, Ordinary Seaman, then Stoker 2nd Class, Stoker, Stoker 1st Class, through Impregnable, Boscawen III, Albion, Pembroke I, Sapphire II, Blanche, Victorious and Pembroke. '
+      + 'The record is not tidy. He RAN from Impregnable on 12 December 1903, aged seventeen, and was back on 26 December. He did SEVEN DAYS IN CELLS in November 1905. '
+      + 'And on 4 January 1907 he ran again, from Sapphire II at Sheerness, aged twenty \u2014 and this time he stayed gone. '
+      + 'The remarks column gives the ending in three words: SURRENDERED UNDER AMNESTY. His service resumes on 5 September 1914, a month into the war. '
+      + 'He served it out \u2014 character Very Good at every annual marking from 1914 \u2014 was at Jutland in Blanche in 1916, and was invalided out on 8 December 1918 with what reads as chronic gastritis. A war gratuity was paid; certificate 4779 issued 26 March 1919. '
+      + 'Those seven and a half missing years, January 1907 to September 1914, are exactly the years in which he reached Gateshead, took up with Ethel Chilton and fathered the first two children. A man wanted by the Navy is a man who cannot marry under his own name, and no marriage of theirs has ever been found. '
+      + 'The pension papers were chased the same day. His WWI pension record card, Western Front Association reference 081/0300/Fry-Ful, ledger reference 11/N/16638, indexes him as Albert Bartholomew FULLBROOK, '
+      + 'Stoker 1st Class R.N., official number 223368, discharged 18 December 1918 \u2014 and gives his address as THORNLEY, which is a pit village in County Durham, in the Easington registration district. '
+      + 'That is the first time the family has a place rather than a district between Gateshead and Pegswood, and it is corroborated independently: his son Albert was registered at Easington in the September quarter of 1916. '
+      + 'So the family moves Gateshead 1911 \u2192 Thornley, Co. Durham 1916\u20131918 \u2192 Pegswood, Northumberland 1920\u20131922 \u2192 Kent by 1927. '
+      + 'The card is filed under \u201cOther Ranks Survived\u201d and names no wife and no dependants; the next-of-kin field holds his own name. That is suggestive rather than probative \u2014 a disability award to the man himself need not list a household \u2014 but it is one more place a wife could have been written down and was not. '
+      + 'The card image itself sits behind a Fold3 subscription and was not bought. '
+      + 'The Dreadnought Seamen\u2019s Hospital register at Greenwich was read in the original the same day (National Maritime Museum DSH/31, image 78 of 296). Entry No. 89, admitted 12 April 1918: FULBROOK A., Stoker R.N., official number 223368, aged 32, Church of England, ship H.M.S. BLANCHE, port Chatham. '
+      + 'Complaint: DYSPEPSIA. Discharged 30 April to depot, nineteen days in hospital. '
+      + 'That is the same stomach trouble that invalided him out eight months later, and it is the only time in the whole project that a record gives his illness a name. '
+      + 'One small discrepancy: the hospital clerk put him on Blanche, while the service register has him borne on Victorious from 21 February 1918. The official number settles the identity either way. '
+      + 'The medal rolls were chased on 30 Dec 2026 and he is in three of them, all under official number 223368. '
+      + 'ADM 171 piece 102, page 338, \u201cRoll:- R.N.\u201d \u2014 a typed alphabetical roll \u2014 enters FULBROOK, Albert B., Sto.1, 223368, with all three of the war medals ticked: the STAR, the BRITISH WAR MEDAL and the VICTORY MEDAL. '
+      + 'Column 5, \u201cHow Issued or disposed of\u201d, reads simply \u201cS.\u201d where the men still serving have a ship\u2019s name against them \u2014 he had already left. The page does not say which Star.  '
+      + 'Then two badge registers, both read in the original. ADM 171 piece 186, \u201cWAR BADGES ISSUED\u201d: Fullbrook, A. B., 223368, Sto. 1, BADGE NUMBER 33323, DATE OF ISSUE 20 NOVEMBER 1918, issued by Pembroke. '
+      + 'And ADM 171 piece 180, \u201cAPPLICATIONS FOR WAR BADGES\u201d: the same man, the same badge 33323, the same date \u2014 with his official number written 233368, two digits transposed by the clerk himself, which is why Ancestry indexes that entry under the wrong number. '
+      + 'The badge columns headed \u201cBadge Refund\u201d are empty: he kept it. '
+      + 'The war badge was given to men put out of the service through wounds or sickness, so that a man of fighting age in civilian clothes could show why he was not in uniform. '
+      + 'It is issued on 20 November 1918, nine days after the Armistice and three weeks before his discharge; the margin of his service register notes \u201cWar 2 years\u201d on 21 November, the day after. '
+      + 'That is worth pausing on. A man who had deserted twice, and who came back only because an amnesty let him, finished with the full trio of campaign medals and a badge certifying honourable discharge on health grounds. '
+      + 'The King\u2019s Certificate noted in his service record \u2014 No. 4779, issued 26 March 1919 \u2014 carries a different number and is a separate thing from the badge.' },
+    { name: 'Ethel Chilton', sex: 'f', tier: 'index', born: 'c. Apr 1890', role: 'Great-grandmother',
+      facts: ['Born Gateshead, Co. Durham', 'At her mother\u2019s in 1911, entered as married',
+              '\u201cHome duties\u201d, 1921'],
+      note: 'Named the same day. Her eldest daughter carries her name, which is why two Ethels sit in this house. Chilton comes from her children\u2019s birth entries; the census gives her as Ethel Fulbrook, married. '
+      + 'On 30 Dec 2026 a candidate for the marriage she was recorded in appeared: the index holds exactly one Ethel Chilton marrying at Gateshead between 1906 and 1913 \u2014 October to December quarter 1910, GRO 10a 1689. '
+      + 'Before 1912 the index does not name the other party, but the page carries four names and so two marriages: Ethel Chilton, THOMAS H H JONES, JAMES SAUNDERS and Dorothy Spoors. She married one of those two men, if the entry is hers. '
+      + 'Not a Fulbrook, either way. That fits what the schedule shows five months later \u2014 married, at her mother\u2019s house, under her maiden name, and alone \u2014 and it would explain why she and Albert never appear in any marriage index: she was not free to marry him. '
+      + 'A candidate, not a conclusion. The certificate would settle it in one line. '
+      + 'A further check on 30 Dec 2026: all three of the children registered after September 1911, when the birth index began to record the mother\u2019s maiden name, give it as CHILTON \u2014 Albert at Easington in 1916 (10a 829), Cyril at Morpeth in 1920 (10b 1143) and Amy at Morpeth in 1922 (10b 926). '
+      + 'Three registrations, two districts, six years apart, one name. It does not by itself prove she was unmarried, since a married woman\u2019s maiden name is what that column asks for; but it does prove the Chilton identification across the whole family, and it leaves no room for a different mother.' }
+  ],
+  children: [
+    { id: 'u-ethel-hall', m: 'Married Dec 1930 · Croydon 2a 975',
+      people: [
+        { name: 'Ethel Fullbrook', sex: 'f', tier: 'index', born: 'Mar q. 1912',
+          facts: ['Tynemouth 10b 517a'], role: 'Great-aunt',
+          note: 'Born in Northumberland. I had assumed she pre-dated 1911 and was therefore unfindable; she was simply registered 300 miles from where I was looking.' },
+        { name: 'Albert R Hall', sex: 'm', tier: 'index', born: '1908', role: 'Married in',
+          facts: ['Croydon 2a 975', 'Called Raymond in the family'],
+          note: 'The index names him Albert R. The family knew him as Raymond, which is almost certainly the R \u2014 the same habit that made William Malcolm into \u201cUncle Pops\u201d. '
+          + 'Dated 30 Dec 2026, through his son. The 1939 Register has Gordon R Hall, born 11 Oct 1933 \u2014 the very birth already in this file as Dec quarter 1933 \u2014 '
+          + 'at The Haven, Chanctonbury, Sussex, with his father ALBERT R HALL, born 1908, and his mother Ethel, born 1911. '
+          + 'Ancestry lists that son elsewhere as Gordon RAYMOND Hall, which is the best evidence yet that the R in Albert R is Raymond, exactly as the family always said. TNA RG 101/2612F.' }
+      ],
+      children: [
+        { id: 'p-shirley-h', people: [{ name: 'Shirley E M Hall', sex: 'f', tier: 'index', born: 'Jun q. 1935',
+            facts: ['Maidstone 2a 1625'], role: 'Valerie\u2019s cousin',
+            note: 'Recorded on 24 Dec as \u201cunexplained\u201d \u2014 a Hall birth with a Fulbrook mother that fitted no one. Valerie\u2019s list places her at once, beside Gordon as Ethel\u2019s daughter.' }] },
+        { id: 'p-gordon', people: [{ name: 'Gordon R Hall', sex: 'm', tier: 'index', born: 'Dec q. 1933',
+            facts: ['Croydon 2a 388'], role: 'Ethel\u2019s son',
+            note: 'Confirmed 24 Dec 2026: his birth entry gives the mother\u2019s maiden name as Fulbrook, in Croydon, where Ethel married three years earlier. Previously only a guess from district and timing.' }] }
+      ] },
+
+    { id: 'u-bette-hall', m: 'Married Jun 1936 · Lewisham 1d 2291',
+      people: [
+        { name: 'Elizabeth "Auntie Bette" Fullbrook', sex: 'f', tier: 'index', born: 'Dec q. 1912',
+          facts: ['Tynemouth 10b 521a'], role: 'Great-aunt',
+          note: 'The 1921 census gives her as 8 years 7 months and Ethel as 9 years 7 months \u2014 exactly a year apart, which settles the worry that two sisters registered three quarters apart could not both be Ethel\u2019s. They could, and they are.' },
+        { name: 'William Malcolm Hall', sex: 'm', tier: 'index', born: '4 Jun 1911', died: '1989', role: 'Married in',
+          facts: ['Lewisham 1d 2291', '\u201cUncle Pops\u201d'],
+          note: 'Named by Valerie on 24 Dec 2026 and confirmed the same hour on the index page: \u201cHall, William M \u2014 Fulbrook\u201d. I had called him Bernard Hall for a fortnight, having reasoned backwards from his son\u2019s name. No Bernard Hall of that generation ever existed. Whether he and Albert R were brothers is family memory, not record \u2014 see the note on that. '
+          + 'Dated 30 Dec 2026 and agreed by two sources. The death index holds exactly one exact William Malcolm Hall: born 4 June 1911, died July 1989 at Bexley, '
+          + 'which is the next district but one to Lewisham, where he married in 1936. The 1939 Register then shows a William M Hall of that same birth date, 4 June 1911, living with an ELIZABETH \u2014 '
+          + 'his wife, Auntie Bette. Two indexes, one date, and the right wife.' }
+      ],
+      children: [
+        { id: 'p-bernardjr', people: [{ name: 'Bernard M Hall', sex: 'm', tier: 'dna', born: '1943',
+            cm: '530 cM', role: 'Your 1C1R', facts: ['Hove 2b 369'],
+            note: 'Your closest match outside your immediate family. Bernard Malcolm \u2014 the M is his father\u2019s name. Valerie confirms him twice over as her first cousin. The half-granduncle reading was eliminated: a half relationship would give about 215 cM, not 530.' }] }
+      ] },
+
+    { id: 'u-amy-ordhume', m: 'Married Mar 1946 · Lewisham 1d 1325',
+      people: [
+        { name: 'Amy Fullbrook', sex: 'f', tier: 'index', born: 'Mar q. 1922',
+          facts: ['Morpeth 10b 926'], role: 'Great-aunt',
+          note: 'Her birth entry records the mother\u2019s maiden name as \u201cChiton\u201d, missing the L, which is why every search on Chilton missed her. She turned up on a search by forename alone.' },
+        { name: 'John K Ord-Hume', sex: 'm', tier: 'index', role: 'Married in',
+          facts: ['Lewisham 1d 1325'],
+          note: 'Valerie gave the name as John Keith Ord-Hume; the index agrees on John K. It transcribes him twice, once as \u201cOrd-Hume, John K\u201d and once as \u201cHume, John K O\u201d \u2014 a hyphenated surname split two ways on the same page.' }
+      ],
+      childNote: 'Wendy, and Carol by adoption. I had recorded this branch as stopping here, on a search that found no Ord-Hume birth to a Fulbrook mother. The search was sound and the conclusion was not: a wider sweep of every birth to a Fulbrook mother, 1946\u201375, still shows no Hume of any spelling \u2014 so Wendy too was most likely adopted, or born outside England and Wales.',
+      children: [
+        { id: 'p-wendy-oh', people: [{ name: 'Wendy Ord-Hume', sex: 'f', tier: 'oral',
+            role: 'Valerie\u2019s cousin', note: 'In no birth index here. See the note above.' }] },
+        { id: 'p-carol-oh', people: [{ name: 'Carol', sex: 'f', tier: 'oral', role: 'Adopted',
+            note: 'Adopted, so she shares no DNA with this family and cannot be any of the matches.' }] }
+      ] },
+
+    { id: 'u-albert-tring', m: 'Married Oct–Dec 1940 · Surrey Mid Eastern 2a 766',
+      people: [
+        { name: 'Albert "Burt" Fulbrook', sex: 'm', tier: 'index', born: '11 Jul 1916',
+          facts: ['Easington 10a 829', 'Lorry driver', 'Called Burt'], role: 'Great-uncle',
+          note: 'Found in the index on 23 Dec and named by nobody; on 25 Dec Valerie\u2019s list gave him a nickname, a wife and two children. '
+          + 'On 30 Dec the 1939 Register gave him a date and a trade. The household at Lewisham, TNA RG 101/408F schedule 173, holds Albert R Fulbrook born 1885, Ethel Fulbrook born 1890, '
+          + 'ALBERT B FULBROOK JR born 11 July 1916, single, a LORRY DRIVER, and Cyril C Fulbrook born 1920. Three of those four are already in this tree: Ethel Chilton was registered in the June quarter of 1890, '
+          + 'Cyril in the March quarter of 1920, and a birth on 11 July registers in the September quarter, which is where Albert\u2019s Easington entry sits. '
+          + 'He is entered as JR because his father bore the same name \u2014 which is very likely why the family called him Burt. '
+          + 'The head is transcribed Albert R rather than Albert B, and his year as 1885 rather than 1886; both are the sort of slip a single transcriber makes, and the rest of the house is exact.' },
+        { name: 'Catherine Elizabeth Tring', sex: 'f', tier: 'index', born: '25 Jan 1920', died: '1999',
+          facts: ['Wandsworth', 'Surrey Mid Eastern 2a 766'], role: 'Married in',
+          note: 'Valerie\u2019s handwritten list, 25 Dec 2026, confirmed the same day by her children\u2019s birth entries, which carry Tring as the mother\u2019s maiden name. '
+          + 'Dated 30 Dec 2026 and closed by three indexes that agree. The marriage index holds exactly one Catherine Tring marrying anywhere in England and Wales between 1934 and 1946: '
+          + 'Catherine E Tring, October to December quarter 1940, SURREY MID EASTERN, volume 2a page 766 \u2014 the same district and the same volume as the birth of her daughter Janet two years later. '
+          + 'The birth index holds exactly one Catherine Tring born in England and Wales between 1919 and 1921, in the March quarter of 1920 at Wandsworth; '
+          + 'and the death index gives Catherine Elizabeth Fulbrook, born 25 JANUARY 1920, died March 1999 in Surrey South-eastern. A birth on 25 January registers in the March quarter, so the two halves of her life meet exactly. '
+          + 'One oddity, left standing rather than tidied away: the marriage index names her husband ARTHUR B Fulbrook, not Albert. No Arthur Fulbrook was born in England and Wales between 1909 and 1925, '
+          + 'none appears among the eighteen Fulbrooks born 1915\u201317 in the 1939 Register, and no Albert B Fulbrook marries anywhere between 1934 and 1950. The clerk wrote Arthur for Albert.' }
+      ],
+      children: [
+        { id: 'p-janet-f', people: [{ name: 'Janet P Fulbrook', sex: 'f', tier: 'index', born: 'Dec q. 1942',
+            facts: ['Surrey Mid-Eastern 2a 420'], role: 'Valerie\u2019s cousin' }] },
+        { id: 'p-chris-f', people: [{ name: 'Christopher A Fulbrook', sex: 'm', tier: 'index', born: 'Dec q. 1946',
+            facts: ['Surrey N.E. 5g 901'], role: 'Valerie\u2019s cousin' }] }
+      ] },
+
+    { id: 'u-cyril-ann', m: 'Married \u2014 date not yet sought',
+      people: [
+        { name: 'Cyril C Fulbrook', sex: 'm', tier: 'index', born: 'Mar q. 1920',
+          facts: ['Morpeth 10b 1143'], role: 'Great-uncle',
+          note: 'The 1921 census has him at one year four months at 241 Titchfield Terrace. Later records give him as Cyril Charles, in Bexley and Sutton.' },
+        { name: 'Ann', sex: 'f', tier: 'oral', role: 'Married in', unknown: true,
+          note: 'Given only as Ann on Valerie\u2019s handwritten list, 25 Dec 2026. Her maiden name is unknown, which is why her children cannot yet be found in the index.' }
+      ],
+      children: [
+        { id: 'p-kingsley-f', people: [{ name: 'Kingsley Fulbrook', sex: 'm', tier: 'oral',
+            role: 'Valerie\u2019s cousin', note: 'Valerie\u2019s handwritten list, 25 Dec 2026. In no record here yet.' }] },
+        { id: 'p-richard-f', people: [{ name: 'Richard Fulbrook', sex: 'm', tier: 'oral',
+            role: 'Valerie\u2019s cousin', note: 'Valerie\u2019s handwritten list, 25 Dec 2026. In no record here yet.' }] }
+      ] },
+
+    { id: 'u-gladys-bowden', m: 'Married Mar 1954 · Lewisham 5d 38',
+      people: [
+        { name: 'Gladys M Fullbrook', sex: 'f', tier: 'index', born: '1927', facts: ['Bromley 2a 898'], role: 'Great-aunt' },
+        { name: 'William H Bowden', sex: 'm', tier: 'index', role: 'Married in',
+          note: 'Hunted on 30 Dec 2026 and NOT settled, so no birth year is shown. The death index holds seven William H Bowdens born between 1922 and 1938. '
+          + 'Six of them lived and died in Devon, Cornwall, Norfolk, Buckinghamshire or Nottinghamshire. Only one is a south Londoner: William Henry Bowden, born 19 December 1932, died July 2006 at Lambeth, '
+          + 'next door to the Lewisham where this marriage was registered in 1954. That is suggestive, and it is only geography. One of seven is not proof, and the name is too common to risk it.' }
+      ],
+      children: [
+        { id: 'p-nigel', people: [{ name: 'Nigel Bowden', sex: 'm', tier: 'index', born: '1958',
+            facts: ['Surrey Mid-Eastern 5g 299'], role: 'Your mother\u2019s cousin',
+            note: 'A candidate for the unplaced 421 cM match.' }] }
+      ] },
+
+    { id: 'p-margaret-ref', ref: 'u-jack-margaret',
+      people: [{ name: 'Margaret Fulbrook', sex: 'f', tier: 'index', born: 'Sep q. 1928', role: 'Your grandmother',
+        facts: ['Twin of Minnie'], note: 'Married Jack Enfield, June 1949.' }] },
+
+    { id: 'u-minnie-boulden', m: 'Married Jun q. 1949 · Lewisham 5d 40',
+      people: [
+        { name: 'Minnie "Toby" Fulbrook, later Mary', sex: 'f', tier: 'index', born: 'Sep q. 1928',
+          facts: ['Bromley 2a 960 — same page as Margaret', 'Changed her name by deed poll'],
+          role: 'Great-aunt',
+          note: 'Margaret\u2019s twin: same volume and same page in the birth index. The two sisters married in the same quarter at the same district, one page apart. \u201cToby\u201d was never a nickname for Minnie \u2014 it is her grandmother\u2019s name, Minnie Tobiatha Green, carried down two generations. She then set both names aside for Mary.' },
+        { name: 'Alan J Boulden', sex: 'm', tier: 'index', born: '8 Jan 1926', role: 'Married in',
+          note: 'Dated 30 Dec 2026. The 1939 Register holds a single Alan Boulden born anywhere in England between 1917 and 1933: ALAN J BOULDEN, born 8 January 1926, then thirteen and living in Sussex. '
+          + 'The middle initial matches the J of the marriage index, and he is nationally unique in that window, which is as close to proof as a name search gets. '
+          + 'How a Sussex boy came to marry Minnie at Lewisham in 1949 is not recorded here, and is not guessed at.' }
+      ],
+      children: [
+        { id: 'p-susan', people: [{ name: 'Susan J Boulden', sex: 'f', tier: 'dna', born: '1952',
+            cm: '362 cM', role: 'Your 1C1R', facts: ['Lambeth 5c 1658', 'Now Saunders'],
+            note: 'Saunders is a married name.' }] },
+        { id: 'p-alison', people: [{ name: 'Alison M Boulden', sex: 'f', tier: 'dna', born: '1955',
+            cm: '475 cM', role: 'Your 1C1R', facts: ['Lambeth 5c 1619', 'Now Newman'],
+            note: 'Your mother named her first: "Newman is mother\u2019s cousin."' }] },
+        { id: 'p-andrew', people: [{ name: 'Andrew P J Boulden', sex: 'm', tier: 'index', born: '1962',
+            facts: ['Bromley 5b 308'], role: 'Your mother\u2019s cousin',
+            note: 'A brother nobody mentioned. A candidate for the 421 cM match.' }] }
+      ] },
+
+    { id: 'u-joyce-salle', m: 'Married Dec 1968 \u00b7 Croydon 5a 1691',
+      people: [
+        { name: 'Joyce Fulbrook', sex: 'f', tier: 'index', born: 'Sep q. 1931',
+          facts: ['Lewisham 1d 1411'], role: 'Great-aunt',
+          note: 'Seven Joyce Fulbrook marriages stood as candidates and none could be chosen between. Valerie named the husband and the index gave the entry at once. She was 37.' },
+        { name: 'Peter De La Salle', sex: 'm', tier: 'index', role: 'Married in',
+          facts: ['Croydon 5a 1691'] }
+      ],
+      children: [] },
+
+    { id: 'u-audrey-perkins', m: 'Married Sep 1964 \u00b7 Surrey Mid-Eastern 5g 666',
+      people: [
+        { name: 'Audrey Fulbrook', sex: 'f', tier: 'index', born: 'Sep q. 1931',
+          facts: ['Lewisham 1d 1412'], role: 'Great-aunt',
+          note: 'Joyce\u2019s twin \u2014 consecutive pages, same quarter. The Perkins marriage was written down as \u201ca candidate, nothing more\u201d; it is the only Fulbrook\u2013Perkins marriage in the index, and Valerie names him.' },
+        { name: 'Denis Perkins', sex: 'm', tier: 'index', role: 'Married in',
+          facts: ['Surrey Mid-Eastern 5g 666'] }
+      ],
+      children: [
+        { id: 'p-graham-p', people: [{ name: 'Graham Steven Perkins', sex: 'm', tier: 'index', born: 'Sep q. 1966',
+            facts: ['Sutton 5e 461'], role: 'Valerie\u2019s cousin' }] },
+        { id: 'p-alan-p', people: [{ name: 'Alan James Perkins', sex: 'm', tier: 'index', born: 'Mar q. 1972',
+            facts: ['Surrey Mid-Eastern 5g 91'], role: 'Valerie\u2019s cousin' }] }
+      ] }
+  ]
+}
+];
+
+const UNPLACED = [
+  { name: 'B. L.', cm: 421, side: 'Maternal \u2014 tested, not assumed', rel: '1C1R',
+    note: 'Confirmed maternal on 25 Dec by checking David\u2019s own match list: a paternal match at 421 cM to Michael would share about 840 with David and sit near the top of his list. David\u2019s list runs 1,155, 812, 468, 253 with nothing between, and a name search finds only Lawrences at 17, 14 and 13 cM. So B. L. is one of Valerie\u2019s cousins \u2014 Shirley or Gordon Hall, Bernard Hall, Janet or Christopher Fulbrook, Kingsley or Richard Fulbrook, Wendy Ord-Hume, Susan, Alison or Peter Boulden, Nigel Bowden, Graham or Alan Perkins. Carol is excluded, being adopted. No initials match, so probably a married name.' },
+  { name: 'Maddy Lockhart', cm: 280, side: 'Paternal', rel: '1C2R to Michael',
+    note: 'No longer unplaced. On David\u2019s kit she is 812 cM, a first cousin once removed on his paternal side, and her public tree holds John Bays, Alice Rosina Watson and Grace E Bays. She descends through Grace \u2014 Richard\u2019s sister \u2014 which makes her Grace\u2019s granddaughter, and puts her on the same branch as jacqueline buglass, Grace\u2019s daughter, one generation up at 1,155 cM.' },
+  { name: 'Sarah Hall', cm: 214, side: 'Maternal', rel: '2C',
+    note: 'Elizabeth\u2019s line or Ethel\u2019s. Her tree is behind the paywall.' },
+  { name: 'KBELCHER591980', cm: 176, side: 'Maternal', rel: '2C1R' },
+  { name: 'Ron Ferris', cm: 164, side: 'Paternal', rel: '2C1R' },
+  { name: 'ball6846', cm: 164, side: 'Maternal', rel: '2C1R' },
+  { name: 'John Bays', sex: 'm', cm: 160, side: 'Paternal', rel: '2C1R',
+    note: 'Too distant for your great-uncle John J A, who would sit near 850 cM. More likely a grandson or great-grandson of his, carrying the name down.' },
+  { name: 'vidalhallmayger', cm: 149, side: 'Maternal', rel: '2C1R',
+    note: 'Part of the Hall cluster.' },
+  { name: 'Leigh Trinder, née Fuller', cm: 129, side: 'Paternal', rel: '2C1R' },
+  { name: 'erowease2', cm: 124, side: 'Maternal', rel: '2C1R' },
+  { name: 'Brian Valentine', cm: 114, side: 'Paternal', rel: '2C1R' },
+  { name: 'Michael Chubb', cm: 104, side: 'Paternal', rel: '2C2R' }
+];
+
+
+/* Events, places, sources and narrative — Bays · Enfield · Fulbrook
+   Every event carries the GRO index reference it came from, or says it has none. */
+
+/* The direct ancestral line, for the fan chart.
+   gen 0 = you; each generation doubles. f = father's side of that slot. */
+const FAN = {
+  name: 'Michael Bays', tier: 'dna', line: 'you',
+  f: {
+    name: 'David J Bays', born: '1958', tier: 'dna', line: 'bays',
+    f: { name: 'Richard Bays', born: '1928', died: '2005', tier: 'dna', line: 'bays',
+         note: 'Shopkeeper',
+      f: { name: 'John Bays', tier: 'index', line: 'bays', note: 'Timber porter, Poplar' },
+      m: { name: 'Alice R Watson', tier: 'index', line: 'bays' } },
+    m: { name: 'Rose Margaret Lattimore', born: '1930', died: '1976', tier: 'dna', line: 'latt',
+      f: { name: 'William J Lattimore', tier: 'index', line: 'latt', note: 'Tea blender' },
+      m: { name: 'Lily Reeves', tier: 'index', line: 'latt' } }
+  },
+  m: {
+    name: 'Valerie Enfield', born: '1961', tier: 'dna', line: 'enf',
+    f: { name: 'Jack Enfield', born: '1926', tier: 'dna', line: 'enf',
+      f: { name: 'Enfield', tier: 'open', line: 'enf', unknown: true },
+      m: { name: 'Holmes', tier: 'open', line: 'enf', unknown: true } },
+    m: { name: 'Margaret Fulbrook', born: '1928', tier: 'dna', line: 'ful',
+      f: { name: 'Fulbrook', tier: 'open', line: 'ful', unknown: true },
+      m: { name: 'Chilton', tier: 'open', line: 'ful', unknown: true } }
+  }
+};
+
+const LINES = {
+  bays: { label: 'Bays',      c: '#8fae95' },
+  latt: { label: 'Lattimore', c: '#92a6c4' },
+  enf:  { label: 'Enfield',   c: '#cbb089' },
+  ful:  { label: 'Fulbrook',  c: '#d2a8a4' },
+  you:  { label: 'You',       c: '#e8e2d6' }
+};
+
+/* kind: birth | marriage | death | probate.  story = worth reading on its own. */
+const EVENTS = [
+  { y:1921, q:'Dec', kind:'marriage', t:'John Bays marries Alice R Watson', place:'Poplar',
+    ref:'1c 820', people:['John Bays','Alice R Watson'],
+    story:'The earliest event in the tree, and the start of the line that reaches you. Poplar in 1921 was dock land; he was a timber porter.' },
+  { y:1923, q:'Jun', kind:'birth', t:'John J A Bays born', place:'Poplar', ref:'1c 681',
+    story:'The eldest son, named for his father. I missed him on the first pass by starting the search two years too late; his nephew corrected me.' },
+  { y:1925, q:'Dec', kind:'birth', t:'Herbert Bays born', place:'Hackney', ref:'1b 581' },
+  { y:1926, q:'Dec', kind:'birth', t:'Jack Enfield born', place:'Maidstone', ref:'2a 1379',
+    story:'Your mother believed Sevenoaks; his own records said Maidstone. There is no Enfield birth registered at Sevenoaks in 1926 at all.' },
+  { y:1927, q:'Mar', kind:'birth', t:'Gladys M Fulbrook born', place:'Bromley', ref:'2a 898' },
+  { y:1928, q:'Sep', kind:'birth', t:'Margaret and Minnie Fulbrook born — twins', place:'Bromley',
+    ref:'2a 960', story:'Same volume, same page. That is how twins show in the index, and it is how your grandmother\u2019s twin was found.' },
+  { y:1928, kind:'birth', t:'Richard Bays born', place:'Hackney', ref:'1b 712' },
+  { y:1930, q:'Sep', kind:'marriage', t:'William J Lattimore marries Lily Reeves', place:'Stepney', ref:'1c 567' },
+  { y:1930, q:'Nov', kind:'birth', t:'Rose Margaret Lattimore born', place:'Finsbury', ref:'1b 793',
+    story:'Born 19 November, three months after her parents married in September. Common enough in 1930 — and the tight interval helps tie the marriage and the birth to the same couple.' },
+  { y:1930, q:'Dec', kind:'marriage', t:'Ethel Fullbrook marries Raymond Hall', place:'Croydon', ref:'2a 975',
+    story:'The first of two Fullbrook sisters to marry a Hall brother. I reported this marriage as non-existent before I found it — my search window opened in 1940.' },
+  { y:1931, kind:'birth', t:'Leonard C Bays born', place:'Hackney', ref:'1b 646' },
+  { y:1931, q:'Sep', kind:'birth', t:'Joyce and Audrey Fulbrook born', place:'Lewisham', ref:'1d 1411–1412',
+    story:'Consecutive page numbers in the same quarter — probably twins, like their sisters.' },
+  { y:1932, q:'Sep', kind:'birth', t:'Hazel and Mary Lattimore born — twins', place:'Finsbury', ref:'1b 801',
+    story:'The second set of twins in your tree, on an unrelated line. Coincidence, not inheritance.' },
+  { y:1935, q:'Jun', kind:'birth', t:'William T Lattimore born', place:'Bethnal Green', ref:'1c 132' },
+  { y:1936, q:'Jun', kind:'marriage', t:'Elizabeth "Bette" Fullbrook marries Bernard Hall', place:'Lewisham',
+    ref:'1d 2291', story:'Two sisters, two brothers. This is why the Hall surname spreads across several of your matches while appearing nowhere in your direct line.' },
+  { y:1937, kind:'birth', t:'Alice H J Bays born', place:'Finsbury', ref:'1b 696',
+    story:'Named for her mother.' },
+  { y:1937, q:'Sep', kind:'birth', t:'Thomas G Lattimore born', place:'Stepney', ref:'1c 191' },
+  { y:1939, q:'Jun', kind:'birth', t:'Shirley Lattimore born', place:'Stepney', ref:'1c 311' },
+  { y:1943, kind:'birth', t:'Bernard M Hall born', place:'Hove', ref:'2b 369',
+    story:'Your closest match outside your immediate family, at 530 cM. Named for his father.' },
+  { y:1944, kind:'birth', t:'Grace E Bays born', place:'Essex S.W.', ref:'4a 203',
+    story:'The whole of your father\u2019s side was reached through her, by working backwards from her daughter\u2019s birth entry.' },
+  { y:1945, q:'Sep', kind:'birth', t:'Robert Lattimore born', place:'Ilford', ref:'4a 484' },
+  { y:1946, q:'Mar', kind:'marriage', t:'Amy Fullbrook marries John Keith Ord-Hume', place:'Lewisham', ref:'1d 1325',
+    story:'An eighth sister, unknown until your mother named her. No Ord-Hume child appears anywhere in the index — the branch seems to stop here.' },
+  { y:1947, kind:'marriage', t:'Stella E Enfield marries a Bartram', place:'Tonbridge', ref:'5b 1953',
+    story:'The first crack in your grandfather\u2019s side, which until then had produced no identified descendants at all.' },
+  { y:1949, q:'Jun', kind:'marriage', t:'Both twins marry, days apart', place:'Lewisham', ref:'5d 40 and 5d 41',
+    story:'Margaret married Jack Enfield at page 41. Minnie married Alan Boulden at page 40. Same district, same quarter, consecutive pages — the twins married together, or within days of each other.' },
+  { y:1950, kind:'marriage', t:'Richard Bays marries Rose Margaret Lattimore', place:'Epping', ref:'5a 167',
+    story:'He was living in Leyton, she in Chingford. Both families had already moved out to the Essex edge, which is why they married at Epping and not in the East End where both were born.' },
+  { y:1952, kind:'birth', t:'Jacqueline Enfield born', place:'Lambeth', ref:'5c 1502' },
+  { y:1952, kind:'birth', t:'Susan J Boulden born', place:'Lambeth', ref:'5c 1658' },
+  { y:1954, q:'Mar', kind:'marriage', t:'Gladys M Fullbrook marries William H Bowden', place:'Lewisham', ref:'5d 38' },
+  { y:1955, kind:'birth', t:'Alison M Boulden born', place:'Lambeth', ref:'5c 1619' },
+  { y:1957, kind:'birth', t:'Diane M Enfield born', place:'Bromley', ref:'5b 272' },
+  { y:1958, kind:'birth', t:'David J Bays born', place:'Brentwood', ref:'4a 663',
+    story:'Your father. The index entry gives his mother\u2019s maiden name as Latterimore, which is what eventually identified his parents.' },
+  { y:1958, kind:'birth', t:'Nigel Bowden born', place:'Surrey Mid-Eastern', ref:'5g 299' },
+  { y:1958, kind:'birth', t:'Ian W Bartram born', place:'Tonbridge', ref:'5b 1305' },
+  { y:1960, kind:'birth', t:'Graham J Bays born', place:'Bromley', ref:'5b 351' },
+  { y:1961, kind:'birth', t:'Valerie Enfield born', place:'Surrey Mid-Eastern', ref:'5g 389',
+    story:'Your mother, youngest of three sisters. I built four generations of her family before thinking to ask whether she had any.' },
+  { y:1962, kind:'birth', t:'Andrew P J Boulden born', place:'Bromley', ref:'5b 308' },
+  { y:1964, kind:'marriage', t:'Grace E Bays marries Raymond W Buglass', place:'Essex S.W.', ref:'5a 425' },
+  { y:1965, kind:'birth', t:'Richard R Buglass born', place:'Waltham Forest', ref:'5e 680' },
+  { y:1967, kind:'birth', t:'Jacqueline Buglass born', place:'Rochford', ref:'4a 1692',
+    story:'Your 515 cM match, and the thread the entire paternal side was pulled from.' },
+  { y:1976, q:'Sep', kind:'death', t:'Rose Margaret Bays dies, aged 45', place:'Chelsea', ref:'11 1421',
+    story:'The death index carries a full date of birth from 1969 onward, which is how her 19 November 1930 birthday is known exactly.' },
+  { y:1985, q:'Feb', kind:'birth', t:'Jonathan David Bays born', place:'—', ref:null },
+  { y:2005, kind:'death', t:'Richard Bays dies, 12 March', place:'—', ref:null,
+    story:'Probate granted at Brighton on 11 October 2005, reference 1952642. He outlived Rose by twenty-nine years.' }
+];
+
+/* Positions are real coordinates. The map is schematic: no coastline is drawn. */
+const PLACES = [
+  { n:'Lewisham',    lat:51.462, lon:-0.010, c:7, note:'Five Fullbrook marriages, including both twins days apart.' },
+  { n:'Bromley',     lat:51.406, lon:0.015,  c:6, note:'Where your grandmother and her twin were registered.' },
+  { n:'Finsbury',    lat:51.527, lon:-0.103, c:4, note:'The Lattimore household. Rose born here, 1930.' },
+  { n:'Hackney',     lat:51.545, lon:-0.055, c:4, note:'Three Bays sons, 1925–31.' },
+  { n:'Stepney',     lat:51.517, lon:-0.047, c:3, note:'William Lattimore and Lily Reeves married here, 1930.' },
+  { n:'Lambeth',     lat:51.490, lon:-0.119, c:3 },
+  { n:'Poplar',      lat:51.509, lon:-0.019, c:2, note:'John Bays and Alice Watson married here in 1921. Timber docks.' },
+  { n:'Surrey Mid-E',lat:51.246, lon:-0.191, c:2, note:'Your mother was registered here in 1961.' },
+  { n:'Tonbridge',   lat:51.195, lon:0.277,  c:4, note:'The Bartrams — your grandfather\u2019s sister\u2019s family.' },
+  { n:'Maidstone',   lat:51.272, lon:0.529,  c:3, note:'All three Enfield children, 1922–26.' },
+  { n:'Croydon',     lat:51.372, lon:-0.100, c:2 },
+  { n:'Bethnal Grn', lat:51.527, lon:-0.055, c:1 },
+  { n:'Ilford',      lat:51.559, lon:0.069,  c:1 },
+  { n:'Waltham For.',lat:51.590, lon:-0.012, c:1 },
+  { n:'Epping',      lat:51.700, lon:0.110,  c:1, note:'Your grandparents married here in 1950.' },
+  { n:'Brentwood',   lat:51.620, lon:0.305,  c:1, note:'Your father, 1958.' },
+  { n:'Rochford',    lat:51.580, lon:0.707,  c:1, note:'Jacqueline Buglass, 1967.' },
+  { n:'Hove',        lat:50.828, lon:-0.168, c:1, note:'Bernard Hall, 1943.' },
+  { n:'Brighton',    lat:50.822, lon:-0.137, c:1, note:'Richard Bays\u2019s probate, 2005.' },
+  { n:'Chelsea',     lat:51.487, lon:-0.169, c:1, note:'Where Rose died in 1976.' }
+];
+
+/* Every document behind the tree. None has been seen as an image. */
+const SOURCES = [
+  { k:'GRO birth index',    n:22, got:true,  what:'Surname, forenames, mother\u2019s maiden name (from late 1911), district, volume and page.',
+    missing:'Not the parents\u2019 names, address or father\u2019s occupation.' },
+  { k:'GRO marriage index', n:11, got:true,  what:'Both surnames, district, volume and page — and the shared reference that proves two entries are one marriage.',
+    missing:'Not either father\u2019s name, which is what a certificate adds.' },
+  { k:'GRO death index',    n:1,  got:true,  what:'Full date of birth, from 1969 onward. That is how Rose\u2019s 19 November 1930 is known.',
+    missing:'Not cause, address or informant.' },
+  { k:'Probate calendar',   n:1,  got:true,  what:'Date of death, date and registry of probate, document reference.',
+    missing:'Not the address or administrator — those are in the document itself, about \u00a31.50.' },
+  { k:'AncestryDNA',        n:19, got:true,  what:'Shared centimorgans and shared-match lists, which fixed every relationship on this page.',
+    missing:'Trees, ThruLines and all but the three closest shared matches — behind the paywall.' },
+  { k:'Birth certificates', n:0,  got:false, what:'Would name both parents and the father\u2019s occupation and address.',
+    missing:'None ordered. About \u00a312.50 each.' },
+  { k:'Census 1841–1921',   n:0,  got:false, what:'Household by household: ages, birthplaces, occupations, every ten years.',
+    missing:'Subscription. This is the single biggest thing not yet used.' },
+  { k:'Parish registers',   n:0,  got:false, what:'Baptisms, marriages and burials before 1837.',
+    missing:'Subscription, and handwriting. The only route past 1911.' }
+];
+
+const SUMMARY = [
+  { h:null, p:[
+    'This began with a screenshot of a DNA match list and a surname nobody was sure about. It ends with four generations documented on one side, five on the other, and every link traceable to a numbered entry in the civil registration index.',
+    'Nothing here came from a paid archive. The names came from your parents; the proof came from free indexes; the DNA decided between readings when the records allowed more than one.'
+  ]},
+  { h:'What the DNA actually did', p:[
+    'It was never the source of a name. Its job was narrower and more useful: it ruled things out.',
+    'When your mother said the Halls were "my grandmother\u2019s oldest sister\u2019s family", that could have meant a sister of Margaret or a sister of Margaret\u2019s mother. A sister of the mother would put Bernard three generations away, at roughly 120 cM. He shares 530. Only one reading survived.',
+    'Later, when the Fullbrook births turned out to cluster in 1927–31 with a fifteen-year hole behind them, the obvious explanation was two marriages — the older girls by a first wife. If Elizabeth were only a half-sister of Margaret, her son Bernard would share about 215 cM with you. He shares 530. She is a full sister, and the gap is a records problem, not a family one.'
+  ]},
+  { h:'Two sisters, two brothers', p:[
+    'Elizabeth Fullbrook married Bernard Hall in 1936. Her sister Ethel had married his brother Raymond in 1930. That single fact explains why the Hall surname turns up across several of your matches while appearing nowhere in your own direct line — and why the Hall descendants are more closely related to each other than ordinary cousins would be.'
+  ]},
+  { h:'The twins', p:[
+    'Your grandmother Margaret and her sister Minnie were registered in the same volume on the same page in September 1928. That is what twins look like in the index.',
+    'In June 1949 Margaret married Jack Enfield at Lewisham, registered at 5d page 41. In the same quarter, at the same district, Minnie married Alan Boulden at 5d page 40. Consecutive pages. They married together, or within days.',
+    'There is a second pair on the other side of the family — Hazel and Mary Lattimore, 1932, same page. Unrelated line, so coincidence rather than inheritance, but worth having.'
+  ]},
+  { h:'Where I was wrong', p:[
+    'I told you no sister of either grandparent had married a Hall. Both marriages were in the index. I had searched from 1940; they married in 1930 and 1936. I had also found the sisters by filtering on mother\u2019s maiden name, a field that does not exist before late 1911 — so the three eldest were invisible to that search by construction.',
+    'I made the same mistake again hours later, searching the Bays births from 1925 because the earliest child I had found was born in 1925. John was born in 1923. The parents had married in 1921, and that is where the window should have opened.',
+    'I attached a 1941 birth at March, Cambridgeshire to your family and wrote that they had been evacuated to the Fens. The birth belongs to another family. Your father\u2019s answer was one word. A misfiled index entry is a slip; presenting it as social history made it much harder to question.',
+    'I built four generations of your mother\u2019s family without once asking whether she had siblings. She has two. They were in a search I had already run, in rows I filtered out because I was looking for something else.'
+  ]},
+  { h:'The running count', p:[
+    'Twenty-two statements from your parents. Twenty-two confirmed against the index. None contradicted.',
+    'Where a record and one of them disagreed, the record was being read wrong every time. That is the most useful thing this project established, and it is worth carrying into whatever comes next.'
+  ]},
+  { h:'What is still open', p:[
+    'Joyce and Audrey Fulbrook\u2019s marriages — fourteen candidates, none decisive. B. L. at 421 cM, now narrowed to a named shortlist. Maddy Lockhart at 280 cM, entirely unplaced. And the Fulbrook\u2013Chilton marriage, searched three times across forty-five years under both surname orderings, which is simply not in the index.',
+    'That last one, with the fifteen-year gap it sits behind, is the largest unexplained thing in the tree.'
+  ]}
+];
+
+
+var TIER={dna:'DNA',index:'Index',oral:'Oral',open:'Open'};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){
+  return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];});}
+
+/* ---------- drawer ---------- */
+var drawer=document.getElementById('drawer'), dbody=document.getElementById('dbody');
+document.getElementById('dx').onclick=function(){drawer.classList.remove('open');};
+function openDrawer(html){dbody.innerHTML=html; drawer.classList.add('open');}
+function personHTML(p,extra){
+  var h='<h3>'+esc(p.name)+'</h3><p class="role">'+esc(p.role||p.note0||'In the tree')+
+    ' <span class="chip t-'+p.tier+'">'+TIER[p.tier]+'</span>'+
+    (p.cm?' <span class="cm">'+esc(p.cm)+'</span>':'')+'</p>';
+  var b=[];
+  if(p.born)b.push('Born '+esc(p.born));
+  if(p.died)b.push('Died '+esc(p.died));
+  if(extra)b.push(esc(extra));
+  (p.facts||[]).forEach(function(f){b.push(esc(f));});
+  if(b.length)h+='<ul><li>'+b.join('</li><li>')+'</li></ul>';
+  if(p.note)h+='<div class="note">'+esc(p.note)+'</div>';
+  return h;
+}
+
+/* ---------- outline tree ---------- */
+var allNodes=[];
+function nodeEl(n){
+  var li=document.createElement('li');
+  var card=document.createElement('div');
+  card.className='node'+(n.you?' you':'');
+  var row=document.createElement('div'); row.className='nrow';
+  var kids=(n.children||[]).filter(Boolean);
+  var tog=document.createElement('button');
+  tog.className='tog'+(kids.length?'':' ghost'); tog.textContent='\u2212';
+  tog.setAttribute('aria-expanded','true');
+  tog.setAttribute('aria-label','Collapse this branch');
+  if(!kids.length)tog.tabIndex=-1;
+  row.appendChild(tog);
+  var names=document.createElement('div'); names.style.flex='1 1 auto'; names.style.minWidth='0';
+  n.people.forEach(function(p,i){
+    if(i){var a=document.createElement('span');a.className='amp';a.textContent='&';names.appendChild(a);}
+    var b=document.createElement('button');
+    b.className='person'+(p.unknown?' unk':'');
+    b.textContent=p.unknown?('— '+p.name):p.name;
+    b.onclick=function(){openDrawer(personHTML(p,n.m));};
+    names.appendChild(b);
+    var c=document.createElement('span'); c.className='chip t-'+p.tier; c.textContent=TIER[p.tier];
+    names.appendChild(c);
+    if(p.cm){var cm=document.createElement('span');cm.className='cm';cm.textContent=p.cm;names.appendChild(cm);}
+    if(p.born||p.died){var d=document.createElement('span');d.className='dates';
+      d.textContent=p.died?(String(p.born||'?').replace(/^.*?(\d{4}).*$/,'$1')+'–'+
+                            String(p.died).replace(/^.*?(\d{4}).*$/,'$1')):('b. '+p.born);
+      names.appendChild(d);}
+  });
+  if(n.m){var m=document.createElement('div');m.className='meta';m.textContent=n.m;names.appendChild(m);}
+  if(n.flag){var f=document.createElement('div');f.className='meta';f.style.color='var(--open)';
+             f.textContent=n.flag;names.appendChild(f);}
+  row.appendChild(names); card.appendChild(row); li.appendChild(card);
+  if(n.childNote){var cn=document.createElement('div');cn.className='childnote';
+                  cn.textContent=n.childNote;li.appendChild(cn);}
+  if(kids.length){
+    var ul=document.createElement('ul'); ul.className='kids';
+    kids.forEach(function(k){ul.appendChild(nodeEl(k));});
+    li.appendChild(ul);
+    tog.onclick=function(){
+      var open=ul.hidden; ul.hidden=!open;
+      tog.textContent=open?'\u2212':'+';
+      tog.setAttribute('aria-expanded',String(open));
+    };
+  }
+  allNodes.push({li:li,card:card,node:n});
+  return li;
+}
+TREE.forEach(function(root){
+  var host=document.getElementById(root.side==='pat'?'tree-pat':'tree-mat');
+  if(host)host.appendChild(nodeEl(root));
+});
+
+/* ---------- sources ---------- */
+var sg=document.getElementById('srcgrid');
+SOURCES.forEach(function(s){
+  var d=document.createElement('div'); d.className='src'+(s.got?'':' none');
+  d.innerHTML='<div class="n">'+(s.got?(s.n+' used'):'not used')+'</div>'+
+              '<h3>'+esc(s.k)+'</h3><p>'+esc(s.what)+'</p>'+
+              '<p class="miss">'+esc(s.missing)+'</p>';
+  sg.appendChild(d);
+});
+
+/* ---------- timeline ---------- */
+var tlMode='stories';
+function drawTL(){
+  var el=document.getElementById('tl'); el.innerHTML='';
+  var last=null;
+  EVENTS.filter(function(e){return tlMode==='all'||e.story;}).forEach(function(e){
+    var d=document.createElement('div'); d.className='ev'+(e.story?' story':'');
+    var yr='<div class="yr'+(e.y===last?' dim':'')+'">'+e.y+'</div>'; last=e.y;
+    d.innerHTML=yr+'<h3>'+esc(e.t)+'</h3><div class="evsrc">'+
+      (e.q?esc(e.q)+' quarter · ':'')+esc(e.place)+
+      (e.ref?' · GRO '+esc(e.ref):' · no index entry')+'</div>'+
+      (e.story?'<p>'+esc(e.story)+'</p>':'');
+    el.appendChild(d);
+  });
+}
+document.querySelectorAll('[data-tl]').forEach(function(b){
+  b.onclick=function(){
+    tlMode=b.dataset.tl;
+    document.querySelectorAll('[data-tl]').forEach(function(o){
+      o.setAttribute('aria-pressed',String(o===b));});
+    drawTL();
+  };
+});
+drawTL();
+
+/* ---------- places ---------- */
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var TH=[[51.49,-0.31],[51.47,-0.22],[51.505,-0.12],[51.508,-0.02],[51.49,0.07],
+          [51.46,0.18],[51.45,0.37],[51.44,0.55]];
+  function render(id,list,W,H,PAD){
+    var svg=document.getElementById(id);
+    if(!svg||!list.length)return;
+    var la=list.map(function(p){return p.lat;}), lo=list.map(function(p){return p.lon;});
+    var la0=Math.min.apply(null,la),la1=Math.max.apply(null,la);
+    var lo0=Math.min.apply(null,lo),lo1=Math.max.apply(null,lo);
+    if(la1-la0<0.02){la0-=0.05;la1+=0.05;}
+    if(lo1-lo0<0.02){lo0-=0.05;lo1+=0.05;}
+    function X(lon){return PAD+(lon-lo0)/(lo1-lo0)*(W-2*PAD);}
+    function Y(lat){return PAD+(la1-lat)/(la1-la0)*(H-2*PAD);}
+    var pts=TH.filter(function(q){return q[1]>=lo0-0.5&&q[1]<=lo1+0.5;});
+    if(pts.length>1){
+      var path=document.createElementNS(NS,'path');
+      path.setAttribute('d','M'+pts.map(function(q){return X(q[1])+','+Y(q[0]);}).join('L'));
+      path.setAttribute('class','thames'); svg.appendChild(path);
+      var last=pts[pts.length-1];
+      var tl=document.createElementNS(NS,'text');
+      tl.setAttribute('x',X(last[1])-30); tl.setAttribute('y',Y(last[0])-10);
+      tl.setAttribute('fill','#9bb0b9'); tl.setAttribute('font-size','11');
+      tl.setAttribute('font-style','italic'); tl.textContent='Thames'; svg.appendChild(tl);
+    }
+    list.slice().sort(function(a,b){return b.c-a.c;}).forEach(function(p,i){
+      var g=document.createElementNS(NS,'g'); g.setAttribute('class','pin');
+      g.setAttribute('tabindex','0');
+      var r=9+Math.sqrt(p.c)*4.4, x=X(p.lon), y=Y(p.lat);
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('cx',x); c.setAttribute('cy',y); c.setAttribute('r',r); g.appendChild(c);
+      var n=document.createElementNS(NS,'text'); n.setAttribute('class','c');
+      n.setAttribute('x',x); n.setAttribute('y',y+3); n.textContent=p.c; g.appendChild(n);
+      var l=document.createElementNS(NS,'text'); l.setAttribute('class','l');
+      l.setAttribute('x',x); l.setAttribute('y',(i%2?y-r-6:y+r+11)); l.textContent=p.n;
+      g.appendChild(l);
+      function show(){openDrawer('<h3>'+esc(p.n)+'</h3><p class="role">'+p.c+
+        ' event'+(p.c===1?'':'s')+' recorded here</p>'+
+        '<div class="note">'+esc(p.note||'The index gives the district and nothing more.')+
+        '</div>');}
+      g.addEventListener('click',show);
+      g.addEventListener('keydown',function(e){
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}});
+      svg.appendChild(g);
+    });
+  }
+  render('mapwide',PLACES,900,460,66);
+  render('maplon',PLACES.filter(function(p){
+    return p.lat>51.37&&p.lat<51.60&&p.lon>-0.22&&p.lon<0.12;}),900,400,80);
+})();
+
+/* ---------- summary ---------- */
+(function(){
+  var el=document.getElementById('prose'), first=true;
+  SUMMARY.forEach(function(s){
+    if(s.h)el.insertAdjacentHTML('beforeend','<h3>'+esc(s.h)+'</h3>');
+    s.p.forEach(function(p){
+      el.insertAdjacentHTML('beforeend','<p'+(first?' class="lede"':'')+'>'+esc(p)+'</p>');
+      first=false;
+    });
+  });
+})();
+
+/* ---------- traditional chart ---------- */
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var wrap=document.getElementById('chartwrap');
+  var svg=document.getElementById('chartsvg');
+  var root=document.getElementById('chartg');
+  if(!svg) return;
+
+  /* ---- 1. flatten the data into a graph of couple-nodes ---- */
+  var byId={}; (function idx(l){l.forEach(function(n){
+    if(n.id)byId[n.id]=n; if(n.children)idx(n.children);});})(TREE);
+  function deref(n){ return (n&&n.ref&&byId[n.ref])?byId[n.ref]:n; }
+
+  var recs=[], byKey={}, keyed=[];
+  function keyOf(n){
+    for(var i=0;i<keyed.length;i++) if(keyed[i].n===n) return keyed[i].k;
+    var k='n'+recs.length, r={k:k,node:n,kids:[],par:[],done:false};
+    keyed.push({n:n,k:k}); recs.push(r); byKey[k]=r; return k;
+  }
+  function walk(n){
+    n=deref(n); var k=keyOf(n), r=byKey[k];
+    if(r.done) return k;
+    r.done=true;
+    (n.children||[]).forEach(function(c){
+      var ck=walk(c); r.kids.push(ck); byKey[ck].par.push(k);
+    });
+    return k;
+  }
+  TREE.forEach(walk);
+
+  /* ---- which side of the family is each node on? ----
+     Bit 1 is your father's side, bit 2 your mother's. A node reached from
+     both -- David and Valerie, and everyone below them -- carries both and
+     belongs in the middle. Without this the barycentre sweep below mixes
+     the two families on every row, and a cousin standing beside David
+     reads as his brother. That is exactly what Michael reported. */
+  var mask={}; recs.forEach(function(r){ mask[r.k]=0; });
+  TREE.forEach(function(n){
+    var bit=(n.side==='mat')?2:1, start=keyOf(deref(n)), seen={};
+    (function down(kk){ if(seen[kk])return; seen[kk]=1; mask[kk]|=bit;
+      byKey[kk].kids.forEach(down); })(start);
+  });
+  /* Two blocks, not three. A node reached from both sides -- David and
+     Valerie, and their sons -- belongs with the father's side, so David
+     stays beside his brother Graham; the mother's family then joins by one
+     line across the gutter, which is what a marriage looks like on any
+     family chart. Giving the join a block of its own put Graham and David
+     a thousand pixels apart: the same misreading, inverted. */
+  function rank(k){ return mask[k]===2?1:0; }
+
+  /* Your own ancestors, as against everybody else's. Walk up from you and
+     mark every couple you descend from. */
+  var direct={};
+  (function(){
+    var mk=null;
+    recs.forEach(function(r){ if(r.node.you) mk=r.k; });
+    if(mk===null) recs.forEach(function(r){
+      (r.node.people||[]).forEach(function(q){
+        if(/^michael\s+bays$/i.test(String(q.name||''))) mk=r.k; }); });
+    if(mk===null) return;
+    (function up(k){ if(direct[k]) return; direct[k]=1;
+      byKey[k].par.forEach(up); })(mk);
+  })();
+
+  /* ---- 2. layers: a node sits below every parent it has ---- */
+  var lay={}; recs.forEach(function(r){lay[r.k]=0;});
+  for(var pass=0,moved=true; moved&&pass<60; pass++){
+    moved=false;
+    recs.forEach(function(r){ r.kids.forEach(function(ck){
+      if(lay[ck]<lay[r.k]+1){ lay[ck]=lay[r.k]+1; moved=true; } }); });
+  }
+  /* ---- 2b. drop each parent to sit directly above its highest child ----
+     Pass 2a only guarantees a parent is somewhere above its children, so a
+     row means "distance from the top of its own line", not a generation.
+     The Fulbrooks are traced five generations back and the Reeveses three,
+     which pushed Richard and Rose a row above Jack and Margaret even though
+     both are Michael's grandparents -- and that shunted David a row down,
+     so Adam Hossack, who is Michael's generation, landed on David's row and
+     read as his brother.
+
+     Two couples who share a child must share a row. Placing every record
+     exactly one above its highest child does that, and leaves childless
+     people where pass 2a put them, one below their own parents. */
+  for(var p2=0,moved2=true; moved2&&p2<120; p2++){
+    moved2=false;
+    /* (i) brothers and sisters belong on one line. Without this a childless
+       sibling stays where pass 2a put him and pins the whole couple up a
+       row: Graham Bays has no children, so he held Richard and Rose at the
+       grandparents-minus-one row while Jack and Margaret sat lower. */
+    recs.forEach(function(r){
+      if(r.kids.length<2) return;
+      var m=0; r.kids.forEach(function(ck){ if(lay[ck]>m) m=lay[ck]; });
+      r.kids.forEach(function(ck){ if(lay[ck]!==m){ lay[ck]=m; moved2=true; } });
+    });
+    /* (ii) a couple sits directly above its children, so two couples who
+       share a child always share a row. */
+    recs.forEach(function(r){
+      if(!r.kids.length) return;
+      var hi=Infinity;
+      r.kids.forEach(function(ck){ if(lay[ck]<hi) hi=lay[ck]; });
+      var floor=0;
+      r.par.forEach(function(pk){ if(lay[pk]+1>floor) floor=lay[pk]+1; });
+      var want=Math.max(floor,hi-1);
+      if(want!==lay[r.k]){ lay[r.k]=want; moved2=true; }
+    });
+  }
+  /* a parent must still never sit on or below a child */
+  for(var p3=0,moved3=true; moved3&&p3<40; p3++){
+    moved3=false;
+    recs.forEach(function(r){ r.kids.forEach(function(ck){
+      if(lay[ck]<=lay[r.k]){ lay[ck]=lay[r.k]+1; moved3=true; } }); });
+  }
+
+  var layers=[];
+  recs.forEach(function(r){ (layers[lay[r.k]]=layers[lay[r.k]]||[]).push(r.k); });
+
+  /* ---- 3. geometry ---- */
+  /* PGAP is the gap inside a couple; NGAP the gap between unrelated
+     nodes. NGAP was 26 against PGAP's 54, so two strangers sat twice as
+     close as a married pair -- which is how Adam Hossack came to read as
+     Valerie's brother. NGAP must stay clearly the larger of the two. */
+  var PW=134, PH=48, PGAP=54, NGAP=112, VGAP=144;
+  function plates(r){ return (r.node.people||[]).length||1; }
+  function wOf(r){ var n=plates(r); return n*PW+(n-1)*PGAP; }
+  var X={}, bary={};
+  layers.forEach(function(ks){ var at=0; ks.forEach(function(k){
+    X[k]=at+wOf(byKey[k])/2; at+=wOf(byKey[k])+NGAP; }); });
+
+  function mean(ks){ if(!ks||!ks.length)return null;
+    var s=0; ks.forEach(function(k){s+=X[k];}); return s/ks.length; }
+  /* A clear gutter between the two families. Anything smaller and the eye
+     reads across it. */
+  var SIDEGAP=360, FAMGAP=215;
+  function share(a,b){
+    var pa=byKey[a].par, pb=byKey[b].par;
+    for(var i=0;i<pa.length;i++) if(pb.indexOf(pa[i])>=0) return true;
+    return false;
+  }
+  /* Place whole SIBSHIPS, not loose people.
+     pack() sorts a row by preferred x and walks it left to right. When the
+     parents' row is packed to its minimum width, every child of every couple
+     wants a spot inside that same narrow span, and the sort then threads one
+     family through the next: Rory landed between Eva and Abigail, George
+     between Jack and Molly. Keeping a sibship contiguous makes that
+     impossible, and the row grows as wide as the children actually need --
+     which the upward sweep then feeds back, spreading the parents to match. */
+  /* A couple on your own line takes its place from the descendant it connects
+     to, not from whatever collateral branches sit above it. Without this the
+     line drifts outward a row at a time -- each generation anchored on the
+     one above, which was itself anchored on cousins -- and your mother's
+     parents finished 13,000px right of your mother, past the whole Fulbrook
+     and Chilton connection, with empty paper in between. */
+  function anchorFor(g, fallback){
+    var kx=[];
+    g.forEach(function(k){
+      if(!direct[k]) return;
+      byKey[k].kids.forEach(function(ck){ if(direct[ck]) kx.push(X[ck]); }); });
+    if(!kx.length) return fallback;
+    var sum=0; kx.forEach(function(v){ sum+=v; });
+    return sum/kx.length;
+  }
+  function packGroups(ks){
+    var groups=[], seen={};
+    ks.forEach(function(k){
+      if(seen[k]) return;
+      var pr=byKey[k].par;
+      if(pr.length===1){
+        var g=ks.filter(function(q){
+          var p2=byKey[q].par; return p2.length===1 && p2[0]===pr[0]; });
+        g.forEach(function(q){ seen[q]=1; });
+        g.sort(function(a,b){
+          var da=bary[a]==null?X[a]:bary[a], db=bary[b]==null?X[b]:bary[b];
+          return da-db; });
+        groups.push({ks:g, anchor:anchorFor(g, X[pr[0]]), rank:rank(k),
+          dir:g.some(function(q){ return direct[q]; })});
+      } else {
+        seen[k]=1;
+        groups.push({ks:[k], anchor:anchorFor([k], bary[k]==null?X[k]:bary[k]),
+          rank:rank(k), dir:!!direct[k]});
+      }
+    });
+    /* Your grandparents were landing beyond every cousin on their side -- to
+       reach your mother's parents you had to scroll past the whole Fulbrook
+       and Chilton connection. The people you descend from now sit against the
+       middle, your father's line on the left of the gutter and your mother's
+       on the right, and the collaterals spread outward from there. */
+    groups.sort(function(a,b){
+      if(a.rank!==b.rank) return a.rank-b.rank;
+      if(a.dir!==b.dir) return a.rank===0 ? (a.dir?1:-1) : (a.dir?-1:1);
+      return a.anchor-b.anchor; });
+    var at=-1e9, prev=null;
+    groups.forEach(function(g){
+      var ws={}; g.ks.forEach(function(k){ ws[k]=wOf(byKey[k]); });
+      g.ks.sort(function(a,b){ return X[a]-X[b]; });
+      /* Keep the spread the upward pass gave them. Laying a sibship out at a
+         flat minimum gap each time crushed the four brothers back together,
+         and their own children -- who need far more width than their parents
+         occupy -- were shoved out to the right again. Michael's four need
+         872px; he and Connie are 322px wide. The row has to give. */
+      var cur=null, pos={};
+      g.ks.forEach(function(k){
+        var x=(cur===null)?X[k]:Math.max(X[k], cur+NGAP+ws[k]/2);
+        pos[k]=x; cur=x+ws[k]/2;
+      });
+      var f=g.ks[0], l=g.ks[g.ks.length-1];
+      var lo=pos[f]-ws[f]/2, hi=pos[l]+ws[l]/2;
+      /* then slide the whole sibship so it sits centred under its parents */
+      var shift=g.anchor-(lo+hi)/2;
+      var gap=(prev===null)?NGAP:(g.rank!==prev?SIDEGAP:FAMGAP);
+      if(lo+shift < at+gap) shift=at+gap-lo;
+      g.ks.forEach(function(k){ X[k]=pos[k]+shift; });
+      at=hi+shift; prev=g.rank;
+    });
+  }
+  function pack(ks){
+    ks.sort(function(a,b){
+      var ra=rank(a), rb=rank(b);
+      if(ra!==rb) return ra-rb;
+      var da=bary[a]==null?X[a]:bary[a], db=bary[b]==null?X[b]:bary[b];
+      return da-db; });
+    var at=-1e9, prev=null, prevK=null;
+    ks.forEach(function(k){
+      var want=bary[k]==null?X[k]:bary[k], half=wOf(byKey[k])/2;
+      /* Brothers and sisters sit close; one family and the next do not. With a
+         single gap for both, the fourteen children of four couples came out as
+         one undifferentiated run and you could not see where one family ended. */
+      var gap;
+      if(prevK===null) gap=NGAP;
+      else if(rank(k)!==prev) gap=SIDEGAP;
+      else gap=share(k,prevK)?NGAP:FAMGAP;
+      var x=Math.max(want, at+gap+half);
+      X[k]=x; at=x+half; prev=rank(k); prevK=k;
+    });
+  }
+  /* An odd count so the last sweep is a downward one: children then settle
+     under their own parents, which keeps brothers side by side. */
+  for(var it=0; it<17; it++){
+    var down=(it%2===0);
+    for(var q=0;q<layers.length;q++){
+      var li=down?q:(layers.length-1-q);
+      var ks=layers[li]; if(!ks) continue;
+      /* Line a node up with the relatives on its OWN side. David has two
+         parent couples, one per family; averaging both dragged him away
+         from his brother Graham and left a stranger standing between
+         them. His own side decides where he goes; the marriage line then
+         reaches across to Valerie's family. */
+      ks.forEach(function(k){
+        var rel=down?byKey[k].par:byKey[k].kids;
+        var same=rel.filter(function(q){ return rank(q)===rank(k); });
+        bary[k]=mean(same.length?same:rel); });
+      if(down) packGroups(ks); else pack(ks);
+    }
+  }
+  var minX=1e9,maxX=-1e9;
+  recs.forEach(function(r){ var h=wOf(r)/2;
+    minX=Math.min(minX,X[r.k]-h); maxX=Math.max(maxX,X[r.k]+h); });
+  recs.forEach(function(r){ X[r.k]-=(minX-60); });
+  var W=(maxX-minX)+120, H=layers.length*VGAP+110;
+  function Y(k){ return 60+lay[k]*VGAP; }
+
+  /* ---- 4. draw ---- */
+  var COL={index:'#8fae95', oral:'#92a6c4', dna:'#cbb089', open:'#cfc7ba'};
+  function el(t,a,parent){ var e=document.createElementNS(NS,t);
+    for(var q in a) e.setAttribute(q,a[q]); (parent||root).appendChild(e); return e; }
+  function surname(nm){ var s=String(nm||'').replace(/"[^"]*"/,'').trim().split(/\s+/);
+    return s[s.length-1]||''; }
+  function plateX(r,i){ return X[r.k]-wOf(r)/2 + i*(PW+PGAP) + PW/2; }
+
+  /* ---- generation bands, and the line between the two families ----
+     Michael asked to be able to tell at a glance which generation someone
+     is in, and said the two sides looked fused. Rows now carry a name, and
+     a dashed rule separates his father's family from his mother's. */
+  var maxLay=layers.length-1;
+  /* The rail is anchored on YOUR row, not on the lowest one. Adding your
+     children pushed a row below you, and a rail counted from the bottom
+     promptly called your children's row "You and your brothers". */
+  var meLay=null;
+  recs.forEach(function(r){ if(r.node.you) meLay=lay[r.k]; });
+  if(meLay===null) recs.forEach(function(r){
+    (r.node.people||[]).forEach(function(q){
+      if(/^michael\s+bays$/i.test(String(q.name||''))) meLay=lay[r.k]; }); });
+  if(meLay===null) meLay=maxLay;
+  function genName(g){
+    if(g===0) return 'You, your brothers and sister';
+    if(g===-1) return 'Your children, nieces and nephews';
+    if(g<-1) return (-g-1)+'× great-grandchildren';
+    if(g===1) return 'Your parents';
+    if(g===2) return 'Grandparents';
+    if(g===3) return 'Great-grandparents';
+    return (g-2)+'× great-grandparents';
+  }
+  var bands=el('g',{});
+  for(var bi=0; bi<=maxLay; bi++){
+    if(bi%2===1) el('rect',{x:0,y:60+bi*VGAP-20,width:W,height:PH+40,'class':'band'},bands);
+  }
+  /* The boundary between the two families is not in the same place on every
+     row -- the Chiltons reach further left high up than the Bayses do lower
+     down -- so one straight rule down the sheet drew nothing at all. Each
+     row gets its own short rule instead, which is honest about where the
+     join actually falls. */
+  var dsegs=[];
+  for(var di=0; di<=maxLay; di++){
+    var lo=-1e9, hi=1e9;
+    (layers[di]||[]).forEach(function(k){
+      var hw=wOf(byKey[k])/2;
+      if(rank(k)===0){ if(X[k]+hw>lo) lo=X[k]+hw; }
+      else { if(X[k]-hw<hi) hi=X[k]-hw; }
+    });
+    if(lo>-1e9 && hi<1e9 && hi>lo) dsegs.push({li:di, x:(lo+hi)/2});
+  }
+  dsegs.forEach(function(sg){
+    var y0=60+sg.li*VGAP-26;
+    el('path',{d:'M'+sg.x+','+y0+'V'+(y0+PH+52),'class':'divide'},bands);
+  });
+  if(dsegs.length){
+    var lx=dsegs[0].x, ly=60+dsegs[0].li*VGAP-40;
+    el('text',{x:lx-30,y:ly,'class':'sidelbl','text-anchor':'end'},bands)
+      .textContent='← your father’s side';
+    el('text',{x:lx+30,y:ly,'class':'sidelbl'},bands)
+      .textContent='your mother’s side →';
+  }
+
+  var edges=el('g',{});
+  /* Children of one couple hang from a SINGLE bar, so a sibling group reads
+     as a group. A separate elbow per child made whoever happened to stand
+     next to you on a row look like your brother -- which is how Adam
+     Hossack, and then half of Valerie's cousins, came to read as David's
+     siblings. A bar can only ever span its own children. */
+  var groups={};
+  recs.forEach(function(r){
+    r.par.forEach(function(pk,pi){
+      var key=pk+'|'+Y(r.k)+'|'+pi;
+      if(!groups[key]) groups[key]={pk:pk,pi:pi,ty:Y(r.k),kids:[]};
+      groups[key].kids.push(r);
+    });
+  });
+  var glist=Object.keys(groups).map(function(key){
+    var g=groups[key];
+    g.xs=g.kids.map(function(r){
+      var i=0;
+      if(plates(r)>1){
+        var sn=(byKey[g.pk].node.people||[]).map(function(q){return surname(q.name);});
+        var hit=-1;
+        (r.node.people||[]).forEach(function(q,qi){
+          if(hit<0&&sn.indexOf(surname(q.name))>=0) hit=qi; });
+        i=hit>=0?hit:0;
+      }
+      return plates(r)>1?plateX(r,i):X[r.k];
+    });
+    g.x0=Math.min(Math.min.apply(null,g.xs), X[g.pk]);
+    g.x1=Math.max(Math.max.apply(null,g.xs), X[g.pk]);
+    return g;
+  });
+  /* Two bars sharing a line and overlapping read as ONE bar, and a child of
+     the one then appears to belong to the other. So any bar that would share
+     a line with another is given its own: greedy by left edge, first free
+     line wins. This is the general cure for a fault now reported three times
+     in three disguises. */
+  var byRow={};
+  glist.forEach(function(g){ (byRow[g.ty]=byRow[g.ty]||[]).push(g); });
+  Object.keys(byRow).forEach(function(ty){
+    var gs=byRow[ty].sort(function(a,b){ return a.x0-b.x0; }), ends=[];
+    gs.forEach(function(g){
+      var slot=0;
+      while(ends[slot]!=null && ends[slot] > g.x0-40) slot++;
+      /* Five bars wanted this row's gutter and the cap was four, so two were
+         forced onto one line and read as a single bar -- the fault that once
+         made Richard look like he had two sets of parents. Five lanes now,
+         and VGAP is 144 so the deepest still clears the plates above it. */
+      ends[slot]=g.x1; g.slot=Math.min(slot,4);
+    });
+  });
+  glist.forEach(function(g){
+    var py=Y(g.pk)+PH, ty=g.ty, lane=ty-28-g.slot*14;
+    el('path',{d:'M'+X[g.pk]+','+py+'V'+lane,'class':'ed'},edges);
+    el('path',{d:'M'+g.x0+','+lane+'H'+g.x1,'class':'ed'},edges);
+    g.xs.forEach(function(x){
+      el('path',{d:'M'+x+','+lane+'V'+ty,'class':'ed'},edges); });
+  });
+
+  var fits=[];
+  recs.forEach(function(r){
+    (r.node.people||[]).forEach(function(pp,i){
+      var x=plateX(r,i)-PW/2, y=Y(r.k);
+      var sx=(pp.sex==='m'||pp.sex==='f')?(' sx-'+pp.sex):'';
+      var g=el('g',{'class':'pl'+sx+(pp.unknown?' unk':''),tabindex:'0'});
+      el('rect',{x:x,y:y,width:PW,height:PH,rx:6,'class':'plbg'},g);
+      el('rect',{x:x,y:y,width:4,height:PH,rx:2,fill:COL[pp.tier]||COL.index},g);
+      var nm=(pp.unknown?'— ':'')+String(pp.name).replace(/"[^"]*"\s*/,'');
+      var t=el('text',{x:x+12,y:y+19,'class':'pln'},g); t.textContent=nm;
+      /* a cM badge takes the right end of the second line, so shorten the dates
+         to a year when one is present — the drawer carries the full date. */
+      var yr=function(v){ var m=String(v||'').match(/\d{4}/); return m?m[0]:String(v||''); };
+      var sub=[];
+      if(pp.cm){ if(pp.born)sub.push('b. '+yr(pp.born)); }
+      else { if(pp.born)sub.push('b. '+pp.born); if(pp.died)sub.push('d. '+pp.died); }
+      var s2=el('text',{x:x+12,y:y+36,'class':'pls'},g);
+      s2.textContent=sub.join('   ')||(pp.role||'');
+      var cmEl=null;
+      if(pp.cm){ cmEl=el('text',{x:x+PW-11,y:y+36,'class':'plcm'},g); cmEl.textContent=pp.cm; }
+      /* condense anything still too wide for its box rather than clipping it */
+      fits.push({t:t,max:PW-24});
+      fits.push({t:s2,max:(cmEl?PW-24-54:PW-24)});
+      function show(){ openDrawer(personHTML(pp,r.node.m)); }
+      g.addEventListener('click',show);
+      g.addEventListener('keydown',function(e){
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}});
+      g.setAttribute('data-name',nm.toLowerCase());
+    });
+    if(plates(r)>1){
+      var x0=plateX(r,0)+PW/2, x1=plateX(r,1)-PW/2, y=Y(r.k)+PH/2;
+      /* Only a string that actually asserts a marriage may put a year on the
+         chart. 'No marriage found, 1885-1930' contains digits but records a
+         negative, and must never be drawn as a wedding date. */
+      var mv=String(r.node.m||''), proved=/^Married /.test(mv);
+      /* The year must sit immediately after 'Married', optionally behind a
+         quarter -- 'Married 1950', 'Married Jun q. 1886'. A loose \d{4} once
+         pulled 1885 out of 'No marriage found, 1885-1930', and after that was
+         guarded it still pulled 1895 out of 'Married -- but the marriage is in
+         no English index, 1895-1915'. A digit anywhere in the string is not a
+         wedding date; only this shape is. */
+      /* No word-boundary escape here. This JS sits inside a plain
+         Python string, so Python turns that escape into a backspace
+         byte and the regex then silently never matches -- which is how
+         every marriage year vanished at once. Second time this exact
+         escape has bitten this file; the first was on 24 Dec. */
+      /* Two date shapes are in use -- 'Married Jun 1936' and
+         'Married Jun q. 1859' -- so the quarter mark is optional too.
+         Requiring it silently dropped seven real wedding years. */
+      var yr=mv.match(/^Married (?:[A-Z][a-z]{2} (?:q\. )?)?(\d{4})/);
+      yr=yr?[yr[1]]:null;
+      el('path',{d:'M'+x0+','+y+'H'+x1,'class':'mrq'+(proved?'':' unproved')});
+      if(yr){ var mt=el('text',{x:(x0+x1)/2,y:y-6,'class':'mlb'});
+        mt.textContent=yr[0]; }
+      else if(mv){ var mq=el('text',{x:(x0+x1)/2,y:y-6,'class':'mlb'});
+        mq.textContent='?'; }
+    }
+  });
+
+  /* no viewBox: the <g> transform below works in screen pixels, so a viewBox
+     here would scale the drawing a second time. */
+  requestAnimationFrame(function(){
+    fits.forEach(function(f){
+      if(!f.t.getComputedTextLength) return;
+      var w=f.t.getComputedTextLength();
+      if(w>f.max){ f.t.setAttribute('textLength',f.max);
+                   f.t.setAttribute('lengthAdjust','spacingAndGlyphs'); }
+    });
+  });
+
+  /* ---- 5. pan and zoom ---- */
+  var k=1,tx=0,ty=0;
+  var rail=document.getElementById('genrail'), railEls=[];
+  for(var gi=0; gi<=maxLay; gi++){
+    var gb=document.createElement('b');
+    gb.textContent=genName(meLay-gi);
+    rail.appendChild(gb); railEls.push(gb);
+  }
+  /* The rail is fixed to the frame, not to the sheet, so the generation
+     names stay readable however far the sheet is dragged sideways. */
+  function railSync(){
+    var hh=rail.clientHeight;
+    for(var i=0;i<=maxLay;i++){
+      var yy=ty+(60+i*VGAP+PH/2)*k;
+      railEls[i].style.top=yy+'px';
+      railEls[i].style.opacity=(yy>14 && yy<hh-14)?'1':'0';
+    }
+  }
+  function apply(){ root.setAttribute('transform','translate('+tx+','+ty+') scale('+k+')');
+    railSync(); }
+  function fit(){
+    var bw=wrap.clientWidth||900, bh=wrap.clientHeight||600;
+    k=Math.min(bw/W, bh/H); tx=(bw-W*k)/2; ty=(bh-H*k)/2; apply();
+  }
+  var down=false,sx=0,sy=0;
+  wrap.addEventListener('pointerdown',function(e){
+    if(e.target.closest&&e.target.closest('.pl')) return;
+    down=true; sx=e.clientX-tx; sy=e.clientY-ty;
+    wrap.classList.add('grabbing');
+    if(wrap.setPointerCapture)wrap.setPointerCapture(e.pointerId);
+  });
+  wrap.addEventListener('pointermove',function(e){
+    if(!down)return; tx=e.clientX-sx; ty=e.clientY-sy; apply(); });
+  function up(){ down=false; wrap.classList.remove('grabbing'); }
+  wrap.addEventListener('pointerup',up); wrap.addEventListener('pointercancel',up);
+  wrap.addEventListener('wheel',function(e){
+    e.preventDefault();
+    var b=wrap.getBoundingClientRect(), mx=e.clientX-b.left, my=e.clientY-b.top;
+    var f=Math.exp(-e.deltaY*0.0016), nk=Math.min(2.6,Math.max(0.1,k*f));
+    tx=mx-(mx-tx)*(nk/k); ty=my-(my-ty)*(nk/k); k=nk; apply();
+  },{passive:false});
+  function zoom(f){
+    var bw=wrap.clientWidth/2, bh=wrap.clientHeight/2;
+    var nk=Math.min(2.6,Math.max(0.1,k*f));
+    tx=bw-(bw-tx)*(nk/k); ty=bh-(bh-ty)*(nk/k); k=nk; apply();
+  }
+  document.getElementById('zin').addEventListener('click',function(){zoom(1.3);});
+  document.getElementById('zout').addEventListener('click',function(){zoom(1/1.3);});
+  document.getElementById('zfit').addEventListener('click',fit);
+  window.addEventListener('resize',function(){
+    var m=document.getElementById('m-chart'); if(m&&!m.hidden)fit(); });
+  function centreOn(q,scale){
+    var hit=null;
+    root.querySelectorAll('.pl').forEach(function(g){
+      if(!hit&&(g.getAttribute('data-name')||'').indexOf(q)>=0) hit=g; });
+    if(!hit) return false;
+    var b=hit.querySelector('rect');
+    var cx=parseFloat(b.getAttribute('x'))+PW/2, cy=parseFloat(b.getAttribute('y'))+PH/2;
+    k=scale||k;
+    tx=wrap.clientWidth/2-cx*k; ty=wrap.clientHeight/2-cy*k; apply();
+    return true;
+  }
+  document.querySelectorAll('.jmp').forEach(function(b){
+    b.addEventListener('click',function(){
+      /* a jump target that no longer matches a name used to fail silently and
+         leave the view where it was, which reads as a broken button */
+      if(!centreOn(b.getAttribute('data-jump'), Math.max(k,0.62))) fit();
+    });
+  });
+  window.CHART_FIT=fit;
+  window.CHART_HOME=function(){ if(!centreOn('michael bays',0.62)) fit(); };
+  window.CHART_FOCUS=function(q){
+    q=(q||'').toLowerCase(); var hit=null;
+    root.querySelectorAll('.pl').forEach(function(g){
+      var dn=g.getAttribute('data-name')||'';
+      var on=q&&dn.indexOf(q)>=0;
+      g.classList.toggle('dim',!!q&&!on);
+      if(on&&!hit)hit=g;
+    });
+    if(hit){
+      var b=hit.querySelector('rect');
+      var cx=parseFloat(b.getAttribute('x'))+PW/2, cy=parseFloat(b.getAttribute('y'))+PH/2;
+      k=Math.max(k,0.9);
+      tx=wrap.clientWidth/2-cx*k; ty=wrap.clientHeight/2-cy*k; apply();
+    }
+  };
+  CHART_HOME();
+})();
+
+/* ---------- fan chart: the direct line, and nothing else ----------
+   The big chart answers "who is everyone?". This answers "who do I come
+   from?", which is a different question and was getting lost among the
+   cousins. One ring per generation, father's side left, mother's right. */
+(function(){
+  var svg=document.getElementById('fansvg'); if(!svg||typeof TREE==='undefined') return;
+  var NS='http://www.w3.org/2000/svg';
+
+  var ids={}; (function idx(l){ l.forEach(function(n){
+    if(n.id) ids[n.id]=n; if(n.children) idx(n.children); }); })(TREE);
+  function deref(n){ return (n&&n.ref&&ids[n.ref])?ids[n.ref]:n; }
+
+  /* union -> its parent unions, by object identity */
+  var nodes=[], par=[], done=[];
+  function key(n){ var i=nodes.indexOf(n);
+    if(i<0){ i=nodes.length; nodes.push(n); par.push([]); done.push(false); }
+    return i; }
+  function walk(n){ n=deref(n); var k=key(n); if(done[k]) return; done[k]=true;
+    (n.children||[]).forEach(function(c){ var d=deref(c);
+      var ck=key(d); if(par[ck].indexOf(k)<0) par[ck].push(k); walk(d); }); }
+  TREE.forEach(function(n){ walk(n); });
+
+  function surname(nm){ var a=String(nm||'').replace(/"[^"]*"/,'').trim().split(/\s+/);
+    return (a[a.length-1]||'').toLowerCase(); }
+
+  /* Which of a couple's two parent-couples belongs to which of them: the one
+     carrying the same surname. The same rule the big chart uses. */
+  function matchIdx(uk, nm){
+    var pe=nodes[uk].people||[], sn=surname(nm);
+    for(var a=0;a<pe.length;a++) if(surname(pe[a].name)===sn) return a;
+    return -1;
+  }
+  function parentUnionFor(uk, i){
+    var ps=par[uk]; if(!ps.length) return null;
+    var me=(nodes[uk].people||[])[i]; if(!me) return ps[0];
+    var sn=surname(me.name);
+    for(var a=0;a<ps.length;a++){
+      var pe=nodes[ps[a]].people||[];
+      for(var b=0;b<pe.length;b++) if(surname(pe[b].name)===sn) return ps[a];
+    }
+    return ps[Math.min(i,ps.length-1)];
+  }
+
+  var A={}, MAXG=6, LAST=Math.pow(2,MAXG+1)-1;
+  /* Climb from one person, not from a couple. Isaac Harris and Hannah
+     Fulbrook are drawn side by side but they were never a couple -- he is
+     Eliza's father, she is (probably) Bartholomew's mother. Treating that
+     pair as one set of parents put each of them into four wedges at once.
+     So where a couple's two halves lead to the SAME parent record, each
+     takes only the parent whose surname is theirs, and the other wedge
+     stays empty, which is the truth. */
+  function climb(num, uk, i){
+    var ppl=nodes[uk].people||[], pp=ppl[i]; if(!pp) return;
+    A[num]=pp;
+    if(num*2+1 > LAST) return;
+    var pu=parentUnionFor(uk,i); if(pu==null) return;
+    var pl=nodes[pu].people||[], ord=[0,1];
+    if(pl[1] && surname(pl[1].name)===surname(pp.name)) ord=[1,0];
+    /* Two spouses pointing at one parent record is NOT by itself the Isaac
+       and Hannah case. Connie took the Bays name on marrying, so she matched
+       the Bays parent too and the whole of your mother's side vanished from
+       the fan -- 24 ancestors down to 10, in silence. The real test is
+       whether the two spouses match DIFFERENT people in that record. If they
+       match the same one, it is an ordinary set of parents belonging to the
+       spouse born into the name. */
+    if(ppl.length>1){
+      var other=parentUnionFor(uk, i===0?1:0);
+      if(other===pu){
+        var mine=matchIdx(pu, pp.name), theirs=matchIdx(pu, ppl[i===0?1:0].name);
+        /* they match different people in it -> Isaac and Hannah: one parent each */
+        if(mine>=0 && theirs>=0 && mine!==theirs){ climb(num*2, pu, mine); return; }
+        /* I match nobody in it and my spouse does -> these are the spouse's
+           parents and none of mine. Without this, a person whose own parents
+           are unrecorded quietly adopts their husband's or wife's: William
+           Lattimore took Lily's Reeveses, Margaret Dixon took the Chiltons,
+           and nine ancestors appeared in the fan twice. */
+        if(mine<0 && theirs>=0) return;
+      }
+    }
+    climb(num*2, pu, ord[0]);
+    climb(num*2+1, pu, ord[1]);
+  }
+  var mk=-1;
+  nodes.forEach(function(n,i){ (n.people||[]).forEach(function(pp){
+    if(/^michael\s+bays$/i.test(String(pp.name||''))) mk=i; }); });
+  if(mk<0) return;
+  climb(1, mk, 0);
+
+  var CX=480, CY=480, R0=58, T=60;
+  function pt(r,deg){ var a=deg*Math.PI/180;
+    return (CX+r*Math.cos(a)).toFixed(1)+','+(CY+r*Math.sin(a)).toFixed(1); }
+  function seg(r0,r1,d0,d1){
+    var big=(d1-d0)>180?1:0;
+    return 'M'+pt(r1,d0)+'A'+r1+','+r1+' 0 '+big+' 1 '+pt(r1,d1)+
+           'L'+pt(r0,d1)+'A'+r0+','+r0+' 0 '+big+' 0 '+pt(r0,d0)+'Z';
+  }
+  function el(t,a,parent){ var e=document.createElementNS(NS,t);
+    for(var q in a) e.setAttribute(q,a[q]); (parent||svg).appendChild(e); return e; }
+  function cut(t,n){ t=String(t||''); return t.length>n?t.slice(0,n-1)+'…':t; }
+
+  /* Every wedge first, every name second. Drawing a name immediately after
+     its own wedge let the NEXT wedge paint over it, which is why half the
+     chart read as "lice R Watson". */
+  var segG=el('g',{}), txtG=el('g',{});
+  /* NIL was #f5f2ed against a #f6f3ec page -- one step off the background, so
+     the unfound ancestors were invisible and the fan looked finished. */
+  var PAT='#dbe6f0', MAT='#f0e0d0', NIL='#e4ded2';
+  var known=0;
+  for(var g=1; g<=MAXG; g++){
+    var count=Math.pow(2,g), span=360/count, r0=R0+(g-1)*T, r1=r0+T;
+    for(var i=0;i<count;i++){
+      var num=count+i, pp=A[num];
+      var d0=90+i*span, d1=d0+span, dm=(d0+d1)/2;
+      var left=(dm>90&&dm<270);
+      var path=el('path',{d:seg(r0,r1,d0,d1),fill:pp?(left?PAT:MAT):NIL,
+        'class':'fseg'+(pp?'':' empty')},segG);
+      if(!pp) continue;
+      known++;
+      el('title',{},path).textContent=pp.name+(pp.born?' · '+pp.born:'');
+      var rm=(r0+r1)/2, tf;
+      if(g<=2){
+        /* the inner rings are wide enough to read straight across */
+        tf='translate('+pt(rm,dm)+')';
+      } else {
+        tf='translate('+pt(rm,dm)+') rotate('+((left?dm+180:dm)).toFixed(1)+')';
+      }
+      var gg=el('g',{transform:tf},txtG);
+      var lim=(g<=2)?18:(g===3?15:12);
+      el('text',{'class':'fnm'+(g>=4?' sm':''),y:pp.born?-2:3},gg)
+        .textContent=cut(pp.name,lim);
+      if(pp.born) el('text',{'class':'fyr',y:9},gg).textContent=cut(pp.born,16);
+    }
+  }
+  el('circle',{cx:CX,cy:CY,r:R0,fill:'#ddd5c6',stroke:'var(--bg)','stroke-width':2},segG);
+  el('text',{'class':'fme',x:CX,y:CY-2},txtG).textContent='Michael';
+  el('text',{'class':'fyr',x:CX,y:CY+14},txtG).textContent='b. 1982';
+  var cap=document.getElementById('fancount');
+  if(cap) cap.textContent=known+' of the '+(Math.pow(2,MAXG+1)-2)+
+    ' direct ancestors in these six generations are named. The pale wedges are '+
+    'the rest — every one of them a real person, none of them found yet.';
+})();
+
+/* ---------- view switching ---------- */
+var views={tree:'v-tree',fan:'v-fan',sources:'v-sources',timeline:'v-timeline',
+           places:'v-places',summary:'v-summary'};
+document.querySelectorAll('.dock button').forEach(function(b){
+  b.onclick=function(){
+    Object.keys(views).forEach(function(k){
+      var el=document.getElementById(views[k]);
+      el.hidden=(k!==b.dataset.v);
+      if(!el.hidden){el.scrollTop=0;el.scrollLeft=0;}});
+    document.querySelectorAll('.dock button').forEach(function(o){
+      o.setAttribute('aria-selected',String(o===b));});
+    drawer.classList.remove('open');
+  };
+});
+document.querySelectorAll('[data-mode]').forEach(function(b){
+  b.onclick=function(){
+    var isChart=(b.dataset.mode==='chart');
+    document.getElementById('m-chart').hidden=!isChart;
+    document.getElementById('m-outline').hidden=isChart;
+    if(isChart&&window.CHART_HOME)setTimeout(window.CHART_HOME,0);
+    document.querySelectorAll('[data-mode]').forEach(function(o){
+      o.setAttribute('aria-pressed',String(o===b));});
+  };
+});
+
+/* ---------- search ---------- */
+var q=document.getElementById('q');
+document.addEventListener('keydown',function(e){
+  if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();}
+});
+q.addEventListener('input',function(){
+  var s=q.value.trim().toLowerCase();
+  if(window.CHART_FOCUS) window.CHART_FOCUS(s);
+  allNodes.forEach(function(e){
+    var names=e.node.people.map(function(p){return p.name.toLowerCase();}).join(' ');
+    var hit=s&&names.indexOf(s)!==-1;
+    e.card.style.background=hit?'var(--hl)':'';
+    e.li.dataset.keep=(!s||hit)?'1':'0';
+  });
+  allNodes.slice().reverse().forEach(function(e){
+    var kid=Array.prototype.some.call(e.li.querySelectorAll('ul.kids > li'),
+      function(c){return !c.hidden;});
+    e.li.hidden=!(e.li.dataset.keep==='1'||kid);
+    var ul=e.li.querySelector('ul.kids');
+    if(ul&&kid&&s){ul.hidden=false;
+      var t=e.li.querySelector('.tog'); if(t)t.textContent='\u2212';}
+  });
+  if(s)document.querySelector('.dock button[data-v=tree]').click();
+});
+</script>
+</body>
+</html>
