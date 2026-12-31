@@ -958,8 +958,24 @@ const TREE = [
       children: [
         { id: 'p-jacq-enf', people: [{ name: 'Jacqueline Enfield', sex: 'f', tier: 'index', born: '1952',
             facts: ['Lambeth 5c 1502'], role: 'Your aunt' }] },
-        { id: 'p-diane', people: [{ name: 'Diane M Enfield', sex: 'f', tier: 'index', born: '1957',
-            facts: ['Bromley 5b 272'], role: 'Your aunt' }] },
+        { id: 'u-diane-everley', m: 'Married Apr 1995 \u00b7 Petersfield, Hampshire',
+          people: [
+            { name: 'Diane M Enfield', sex: 'f', tier: 'index', born: '1957', role: 'Your aunt',
+              facts: ['Bromley 5b 272', 'm. Robert P Rutter 1982 \u00b7 Gravesend',
+                      'm. Michael E Everley 1995 \u00b7 Petersfield'],
+              note: 'Married twice. The second marriage is indexed under RUTTER, not Enfield, which is why a sweep of Diane M Enfield marriages found only the first \u2014 a remarriage carries the previous married name. Michael gave her present name as Everly; the registers spell it EVERLEY.' },
+            { name: 'Michael E Everley', sex: 'm', tier: 'index', role: 'Married in',
+              note: 'Diane\u2019s second husband, and William\u2019s father. Married her at Petersfield, Hampshire, Apr 1995, when she was registered as Diane M Rutter.' }
+          ],
+          children: [
+            { id: 'p-tom-rutter', people: [{ name: 'Thomas Rutter', sex: 'm', tier: 'index', born: '1989',
+                role: 'Her son by her first marriage',
+                facts: ['Chichester \u00b7 GRO 18 1084'],
+                note: 'Your first cousin. Registered Mar 1989 at Chichester, West Sussex, mother\u2019s maiden name ENFIELD \u2014 the only Rutter birth in England and Wales with that maiden name. His father is Robert P Rutter, Diane\u2019s first husband, not Michael Everley; the chart hangs him here because the renderer gives a person one couple, and his surname is the tell. Registration is Q1 1989, so the birth may fall in late 1988.' }] },
+            { id: 'p-will-everley', people: [{ name: 'William Edward Everley', sex: 'm', tier: 'index', born: '1996',
+                facts: ['West Surrey \u00b7 reg. C1B entry 091'],
+                note: 'Your first cousin. Registered Oct 1996 in West Surrey, mother\u2019s maiden name ENFIELD \u2014 the only Everley birth in England and Wales with that maiden name. Known in the family as William; Michael named him and his brother before the records were searched, which is what closed the identification.' }] }
+          ] },
         { id: 'p-valerie-ref', ref: 'u-david-valerie',
           people: [{ name: 'Valerie Enfield', sex: 'f', tier: 'dna', born: '1961', role: 'Your mother',
             cm: '3,449 cM', note: 'The youngest of three. I built four generations before thinking to ask whether she had sisters.' }] }
