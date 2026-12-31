@@ -179,7 +179,13 @@
     .chartbar button.jmp{padding:4px 9px; font-size:12px;}
     .chint{font-size:11.5px; line-height:1.5;}
   }
-  .chartwrap{position:relative; height:min(68vh,660px); border:1px solid var(--line); border-radius:10px;
+  /* Dragging the sheet was selecting the names on it, so the tree lit up
+     blue under the cursor. The drawer sits outside this box, so its text
+     stays selectable and copyable. The tap-highlight line kills the grey
+     flash a phone paints over whatever you touch. */
+  .chartwrap{user-select:none; -webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    position:relative; height:min(68vh,660px); border:1px solid var(--line); border-radius:10px;
     background:#fbf9f4; overflow:hidden; cursor:grab; touch-action:none;}
   .chartwrap.grabbing{cursor:grabbing;}
   .chartwrap svg{width:100%; height:100%; display:block;}
