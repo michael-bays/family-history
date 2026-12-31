@@ -2342,14 +2342,43 @@ drawTL();
     k=Math.min(bw/W, bh/H); tx=(bw-W*k)/2; ty=(bh-H*k)/2; apply();
   }
   var down=false,sx=0,sy=0,px=0,py=0,moved=false;
+  /* The sheet sets touch-action:none so it can take raw touch for panning,
+     which also switches OFF the browser's own pinch inside it. So pinch has
+     to be done here, or two fingers on a phone do nothing at all. */
+  var pts={}, pinch=null;
+  function nPts(){ return Object.keys(pts).length; }
+  function twoPts(){
+    var ks=Object.keys(pts);
+    return ks.length>=2?[pts[ks[0]],pts[ks[1]]]:null; }
+  function gap(a,b){
+    var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
+  function startPinch(){
+    var two=twoPts(); if(!two) return;
+    var b=wrap.getBoundingClientRect();
+    pinch={d:gap(two[0],two[1])||1, k:k, tx:tx, ty:ty,
+           mx:(two[0].x+two[1].x)/2-b.left, my:(two[0].y+two[1].y)/2-b.top};
+    down=false; moved=true; wrap.classList.remove('grabbing');
+  }
   wrap.addEventListener('pointerdown',function(e){
+    pts[e.pointerId]={x:e.clientX,y:e.clientY};
+    if(nPts()>=2){ startPinch(); return; }
+    /* one finger on a person is a tap to select, not a drag of the sheet */
     if(e.target.closest&&e.target.closest('.pl')) return;
     down=true; moved=false; px=e.clientX; py=e.clientY;
     sx=e.clientX-tx; sy=e.clientY-ty;
     wrap.classList.add('grabbing');
-    if(wrap.setPointerCapture)wrap.setPointerCapture(e.pointerId);
+    try{ if(wrap.setPointerCapture)wrap.setPointerCapture(e.pointerId); }catch(err){}
   });
   wrap.addEventListener('pointermove',function(e){
+    if(pts[e.pointerId]){ pts[e.pointerId].x=e.clientX; pts[e.pointerId].y=e.clientY; }
+    if(pinch){
+      var two=twoPts(); if(!two) return;
+      var nk=Math.min(2.6,Math.max(0.1,pinch.k*(gap(two[0],two[1])/pinch.d)));
+      /* keep the point midway between the fingers under them as it scales */
+      tx=pinch.mx-(pinch.mx-pinch.tx)*(nk/pinch.k);
+      ty=pinch.my-(pinch.my-pinch.ty)*(nk/pinch.k);
+      k=nk; apply(); return;
+    }
     if(!down)return;
     /* a few pixels of travel is a shaky click, not a drag */
     if(Math.abs(e.clientX-px)>4||Math.abs(e.clientY-py)>4) moved=true;
@@ -2357,11 +2386,26 @@ drawTL();
   /* Dragging the sheet must NOT drop the highlight: a reader lights a line
      precisely so they can travel along it. Only a deliberate click on empty
      space clears it, and selecting someone else replaces it. */
-  function up(){
+  function lift(e){
+    delete pts[e.pointerId];
+    if(pinch&&nPts()<2){
+      pinch=null;
+      var ks=Object.keys(pts);
+      /* a finger still down after the pinch keeps panning from where it is,
+         instead of the sheet jumping when the other one lifts */
+      if(ks.length===1){ down=true; moved=true;
+        sx=pts[ks[0]].x-tx; sy=pts[ks[0]].y-ty; }
+    }
+  }
+  function up(e){
+    lift(e);
+    if(nPts())return;
     if(down&&!moved) clearLine();
     down=false; wrap.classList.remove('grabbing'); }
   wrap.addEventListener('pointerup',up);
-  wrap.addEventListener('pointercancel',function(){
+  wrap.addEventListener('pointercancel',function(e){
+    lift(e);
+    if(nPts())return;
     down=false; wrap.classList.remove('grabbing'); });
   wrap.addEventListener('wheel',function(e){
     e.preventDefault();
