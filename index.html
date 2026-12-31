@@ -166,6 +166,19 @@
   .genrail b{position:absolute; left:12px; transform:translateY(-50%); display:block;
     max-width:132px; font:600 10.5px/1.3 ui-sans-serif,system-ui,sans-serif;
     letter-spacing:.09em; text-transform:uppercase; color:#a89e90; transition:opacity .12s;}
+  @media (max-width:700px){
+    .genrail{width:88px;}
+    .genrail b{left:6px; max-width:76px; font-size:8px; letter-spacing:.05em; line-height:1.25;}
+    .dock{left:10px; right:10px; transform:none; bottom:12px;
+      overflow-x:auto; justify-content:flex-start; scrollbar-width:none;}
+    .dock::-webkit-scrollbar{display:none;}
+    .dock button{flex:0 0 auto; padding:7px 12px; font-size:12.5px;}
+    .chartwrap{height:min(72vh,620px);}
+    .chartbar{gap:6px;}
+    .chartbar button{padding:5px 11px; font-size:12.5px;}
+    .chartbar button.jmp{padding:4px 9px; font-size:12px;}
+    .chint{font-size:11.5px; line-height:1.5;}
+  }
   .chartwrap{position:relative; height:min(68vh,660px); border:1px solid var(--line); border-radius:10px;
     background:#fbf9f4; overflow:hidden; cursor:grab; touch-action:none;}
   .chartwrap.grabbing{cursor:grabbing;}
@@ -191,6 +204,14 @@
   .pls{font-size:10.5px; fill:var(--muted);}
   .plcm{font-size:10px; font-weight:700; fill:#8a7a5e; text-anchor:end;}
   .pl.dim{opacity:.16;}
+  /* ---- lineage: the line through a person, up and down ---- */
+  .lin{fill:none; stroke:#b4472f; stroke-width:3; stroke-linecap:round;
+    stroke-linejoin:round; opacity:.9;}
+  #chartg[data-focus] .ed{opacity:.2;}
+  #chartg[data-focus] .mrq{opacity:.3;}
+  #chartg[data-focus] .mlb{opacity:.35;}
+  .pl.online .plbg{stroke:#b4472f; stroke-width:2.2;}
+  .pl.self .plbg{stroke:#8d3420; stroke-width:3;}
 
   /* ---------- places ---------- */
   .mapwrap{position:relative; background:var(--card); border:1px solid var(--line);
@@ -282,7 +303,7 @@
             <span class="sexkey f"></span>women
             <span class="sexkey u"></span>not recorded &middot;
             Drag the sheet to move &middot; scroll to zoom &middot;
-            select anyone for the detail</span>
+            select anyone for their detail and their line</span>
         </div>
         <div class="chartwrap" id="chartwrap">
           <div class="genrail" id="genrail" aria-hidden="true"></div>
@@ -1574,7 +1595,8 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){
 
 /* ---------- drawer ---------- */
 var drawer=document.getElementById('drawer'), dbody=document.getElementById('dbody');
-document.getElementById('dx').onclick=function(){drawer.classList.remove('open');};
+document.getElementById('dx').onclick=function(){drawer.classList.remove('open');
+  if(window.CHART_CLEARLINE)window.CHART_CLEARLINE();};
 function openDrawer(html){dbody.innerHTML=html; drawer.classList.add('open');}
 function personHTML(p,extra){
   var h='<h3>'+esc(p.name)+'</h3><p class="role">'+esc(p.role||p.note0||'In the tree')+
@@ -2066,6 +2088,10 @@ drawTL();
   }
 
   var edges=el('g',{});
+  /* the highlight sits above the ordinary edges but below the plates, so a
+     lit line never covers a name */
+  var lineG=el('g',{});
+  var LINKS={};
   /* Children of one couple hang from a SINGLE bar, so a sibling group reads
      as a group. A separate elbow per child made whoever happened to stand
      next to you on a row look like your brother -- which is how Adam
@@ -2119,9 +2145,52 @@ drawTL();
     var py=Y(g.pk)+PH, ty=g.ty, lane=ty-28-g.slot*14;
     el('path',{d:'M'+X[g.pk]+','+py+'V'+lane,'class':'ed'},edges);
     el('path',{d:'M'+g.x0+','+lane+'H'+g.x1,'class':'ed'},edges);
-    g.xs.forEach(function(x){
-      el('path',{d:'M'+x+','+lane+'V'+ty,'class':'ed'},edges); });
+    g.xs.forEach(function(x,xi){
+      el('path',{d:'M'+x+','+lane+'V'+ty,'class':'ed'},edges);
+      /* the drawn route is kept so the highlight can retrace it exactly,
+         rather than guessing a straight line between two boxes */
+      var kid=g.kids[xi];
+      if(kid&&kid.k!=null) LINKS[g.pk+'>'+kid.k]={px:X[g.pk],py:py,lane:lane,cx:x,cy:ty};
+    });
   });
+
+  /* ---- who descends from whom, for the highlight ---- */
+  var PAR={}, KIDS={};
+  recs.forEach(function(r){
+    PAR[r.k]=(r.par||[]).slice();
+    (r.par||[]).forEach(function(pk){ (KIDS[pk]=KIDS[pk]||[]).push(r.k); });
+  });
+  function chainOf(k){
+    var ids={}, up={}, dn={};
+    (function climb(x){ if(up[x])return; up[x]=1;
+      (PAR[x]||[]).forEach(function(p){ ids[p+'>'+x]=1; climb(p); }); })(k);
+    (function fall(x){ if(dn[x])return; dn[x]=1;
+      (KIDS[x]||[]).forEach(function(c){ ids[x+'>'+c]=1; fall(c); }); })(k);
+    return ids;
+  }
+  function clearLine(){
+    while(lineG.firstChild) lineG.removeChild(lineG.firstChild);
+    root.removeAttribute('data-focus');
+    root.querySelectorAll('.pl').forEach(function(p){
+      p.classList.remove('online'); p.classList.remove('self'); });
+  }
+  function markLine(k,plate){
+    clearLine();
+    var ids=chainOf(k), on={}, n=0;
+    Object.keys(ids).forEach(function(id){
+      var L=LINKS[id]; if(!L) return;
+      el('path',{d:'M'+L.px+','+L.py+'V'+L.lane+'H'+L.cx+'V'+L.cy,'class':'lin'},lineG);
+      var pr=id.split('>'); on[pr[0]]=1; on[pr[1]]=1; n++;
+    });
+    on[k]=1;
+    root.querySelectorAll('.pl').forEach(function(p){
+      if(on[p.getAttribute('data-rec')]) p.classList.add('online'); });
+    if(plate) plate.classList.add('self');
+    /* a person with neither parents nor children in the tree would otherwise
+       just dim everything and light nothing, which reads as a fault */
+    if(n) root.setAttribute('data-focus','1');
+  }
+  window.CHART_CLEARLINE=clearLine;
 
   var fits=[];
   recs.forEach(function(r){
@@ -2146,11 +2215,12 @@ drawTL();
       /* condense anything still too wide for its box rather than clipping it */
       fits.push({t:t,max:PW-24});
       fits.push({t:s2,max:(cmEl?PW-24-54:PW-24)});
-      function show(){ openDrawer(personHTML(pp,r.node.m)); }
+      function show(){ openDrawer(personHTML(pp,r.node.m)); markLine(r.k,g); }
       g.addEventListener('click',show);
       g.addEventListener('keydown',function(e){
         if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}});
       g.setAttribute('data-name',nm.toLowerCase());
+      g.setAttribute('data-rec',r.k);
     });
     if(plates(r)>1){
       var x0=plateX(r,0)+PW/2, x1=plateX(r,1)-PW/2, y=Y(r.k)+PH/2;
@@ -2220,6 +2290,7 @@ drawTL();
   var down=false,sx=0,sy=0;
   wrap.addEventListener('pointerdown',function(e){
     if(e.target.closest&&e.target.closest('.pl')) return;
+    clearLine();
     down=true; sx=e.clientX-tx; sy=e.clientY-ty;
     wrap.classList.add('grabbing');
     if(wrap.setPointerCapture)wrap.setPointerCapture(e.pointerId);
@@ -2242,8 +2313,11 @@ drawTL();
   document.getElementById('zin').addEventListener('click',function(){zoom(1.3);});
   document.getElementById('zout').addEventListener('click',function(){zoom(1/1.3);});
   document.getElementById('zfit').addEventListener('click',fit);
+  /* A resize used to re-fit, which zooms right out. On a phone the address
+     bar hiding fires resize, so the chart kept throwing the reader back to
+     the whole 30,000px sheet. Keep the position; only the rail needs redoing. */
   window.addEventListener('resize',function(){
-    var m=document.getElementById('m-chart'); if(m&&!m.hidden)fit(); });
+    var m=document.getElementById('m-chart'); if(m&&!m.hidden)apply(); });
   function centreOn(q,scale){
     var hit=null;
     root.querySelectorAll('.pl').forEach(function(g){
@@ -2263,7 +2337,12 @@ drawTL();
     });
   });
   window.CHART_FIT=fit;
-  window.CHART_HOME=function(){ if(!centreOn('michael bays',0.62)) fit(); };
+  window.CHART_HOME=function(){
+    /* open where the reader is, at a size the names can be read at, rather
+       than on the whole sheet at 3% where every box is a smudge */
+    var narrow=(wrap.clientWidth||900)<560;
+    if(!centreOn('michael bays', narrow?0.8:1)) fit();
+  };
   window.CHART_FOCUS=function(q){
     q=(q||'').toLowerCase(); var hit=null;
     root.querySelectorAll('.pl').forEach(function(g){
