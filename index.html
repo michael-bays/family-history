@@ -711,9 +711,20 @@ const TREE = [
                     note: 'The youngest person on this tree, and the only one born since the research began.' }] }
               ] }
           ] },
-        { id: 'p-graham', people: [{ name: 'Graham J Bays', sex: 'm', tier: 'index', born: '1960',
-            role: 'Your uncle', facts: ['Bromley 5b 351'],
-            note: 'Your father confirms Graham is his only sibling — which also means the index search for that sibship was complete.' }] }
+        { id: 'u-graham-ethel', m: 'Married \u2014 date not yet sought',
+          people: [
+            { name: 'Graham J Bays', sex: 'm', tier: 'index', born: '1960',
+              role: 'Your uncle', facts: ['Bromley 5b 351'],
+              note: 'Your father confirms Graham is his only sibling — which also means the index search for that sibship was complete.' },
+            { name: 'Ethel Bays', sex: 'f', tier: 'oral', role: 'Married in',
+              note: 'Given by Michael as Ethel, first name only. Her maiden name, her year of birth and the date of the marriage are all unrecorded, and the married surname here is an assumption from custom, not from a document.' }
+          ],
+          children: [
+            { id: 'p-benb', people: [{ name: 'Ben Bays', tier: 'oral', sex: 'm', role: 'Adopted son',
+                note: 'Adopted. He is Graham\u2019s son and the chart draws him as one, but he carries no blood descent from the Bays or Lattimore lines, so no DNA match on this tree will ever lead to him and none of the ancestry above Graham is his by birth. Birth year not yet recorded.' }] },
+            { id: 'p-keirab', people: [{ name: 'Keira Bays', tier: 'oral', sex: 'f',
+                note: 'Birth year not yet recorded \u2014 Michael was unsure of it and it has not been asked of Graham.' }] }
+          ] }
       ] },
 
     { id: 'p-leonard', people: [{ name: 'Leonard C Bays', sex: 'm', tier: 'index', born: '1931',
@@ -2048,8 +2059,11 @@ drawTL();
       if(/^michael\s+bays$/i.test(String(q.name||''))) meLay=lay[r.k]; }); });
   if(meLay===null) meLay=maxLay;
   function genName(g){
-    if(g===0) return 'You, your brothers and sister';
-    if(g===-1) return 'Your children, nieces and nephews';
+    /* the band must name the cousins too: a cousin standing on your own
+       row under a label saying 'brothers and sister' is how Adam Hossack,
+       and then half of Valerie's cousins, came to read as siblings */
+    if(g===0) return 'Your generation — you, your brothers, sister and cousins';
+    if(g===-1) return 'Their generation — your children, nieces, nephews and their cousins';
     if(g<-1) return (-g-1)+'× great-grandchildren';
     if(g===1) return 'Your parents';
     if(g===2) return 'Grandparents';
