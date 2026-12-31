@@ -1622,8 +1622,8 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){
 
 /* ---------- drawer ---------- */
 var drawer=document.getElementById('drawer'), dbody=document.getElementById('dbody');
-document.getElementById('dx').onclick=function(){drawer.classList.remove('open');
-  if(window.CHART_CLEARLINE)window.CHART_CLEARLINE();};
+/* closing the panel is done with the person, not with their line */
+document.getElementById('dx').onclick=function(){drawer.classList.remove('open');};
 function openDrawer(html){dbody.innerHTML=html; drawer.classList.add('open');}
 function personHTML(p,extra){
   var h='<h3>'+esc(p.name)+'</h3><p class="role">'+esc(p.role||p.note0||'In the tree')+
@@ -2317,18 +2317,28 @@ drawTL();
     var bw=wrap.clientWidth||900, bh=wrap.clientHeight||600;
     k=Math.min(bw/W, bh/H); tx=(bw-W*k)/2; ty=(bh-H*k)/2; apply();
   }
-  var down=false,sx=0,sy=0;
+  var down=false,sx=0,sy=0,px=0,py=0,moved=false;
   wrap.addEventListener('pointerdown',function(e){
     if(e.target.closest&&e.target.closest('.pl')) return;
-    clearLine();
-    down=true; sx=e.clientX-tx; sy=e.clientY-ty;
+    down=true; moved=false; px=e.clientX; py=e.clientY;
+    sx=e.clientX-tx; sy=e.clientY-ty;
     wrap.classList.add('grabbing');
     if(wrap.setPointerCapture)wrap.setPointerCapture(e.pointerId);
   });
   wrap.addEventListener('pointermove',function(e){
-    if(!down)return; tx=e.clientX-sx; ty=e.clientY-sy; apply(); });
-  function up(){ down=false; wrap.classList.remove('grabbing'); }
-  wrap.addEventListener('pointerup',up); wrap.addEventListener('pointercancel',up);
+    if(!down)return;
+    /* a few pixels of travel is a shaky click, not a drag */
+    if(Math.abs(e.clientX-px)>4||Math.abs(e.clientY-py)>4) moved=true;
+    tx=e.clientX-sx; ty=e.clientY-sy; apply(); });
+  /* Dragging the sheet must NOT drop the highlight: a reader lights a line
+     precisely so they can travel along it. Only a deliberate click on empty
+     space clears it, and selecting someone else replaces it. */
+  function up(){
+    if(down&&!moved) clearLine();
+    down=false; wrap.classList.remove('grabbing'); }
+  wrap.addEventListener('pointerup',up);
+  wrap.addEventListener('pointercancel',function(){
+    down=false; wrap.classList.remove('grabbing'); });
   wrap.addEventListener('wheel',function(e){
     e.preventDefault();
     var b=wrap.getBoundingClientRect(), mx=e.clientX-b.left, my=e.clientY-b.top;
