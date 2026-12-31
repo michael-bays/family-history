@@ -2000,6 +2000,24 @@ drawTL();
       var lo=pos[f]-ws[f]/2, hi=pos[l]+ws[l]/2;
       /* then slide the whole sibship so it sits centred under its parents */
       var shift=g.anchor-(lo+hi)/2;
+      /* -- except where one of them is an ancestor of Michael's. Centring the
+         SIBSHIP on the direct child leaves the ancestor himself off to one
+         side by however much his brothers and sisters weigh, and that offset
+         compounds: the Bays line came out as a staircase, 154 -> 2,009 ->
+         4,916 -> 11,417 -> 16,242, each couple thousands of pixels left of
+         their own child, with the connecting bars dragged across the blank
+         paper between. Put the ancestor himself over his own child and let
+         his brothers and sisters fall either side of him. */
+      var dk=null;
+      g.ks.forEach(function(k){ if(dk===null&&direct[k]) dk=k; });
+      if(dk!==null){
+        var kx=[];
+        byKey[dk].kids.forEach(function(ck){ if(direct[ck]) kx.push(X[ck]); });
+        if(kx.length){
+          var sm=0; kx.forEach(function(v){ sm+=v; });
+          shift=(sm/kx.length)-pos[dk];
+        }
+      }
       var gap=(prev===null)?NGAP:(g.rank!==prev?SIDEGAP:FAMGAP);
       if(lo+shift < at+gap) shift=at+gap-lo;
       g.ks.forEach(function(k){ X[k]=pos[k]+shift; });
@@ -2045,6 +2063,68 @@ drawTL();
       if(down) packGroups(ks); else pack(ks);
     }
   }
+  /* Straighten Michael's own line, bottom upwards.
+     The sweeps place a row using its children's positions as they stood at
+     the START of the pass, and the children's row is then repacked and moves
+     -- so an ancestor was left anchored on where his child USED to be. That
+     is what bent the Bays line into a staircase: Charles Dunster sat at
+     2,170 over his seven childless children while Alfred, the one he
+     descends to, had been dragged out to 7,415 by his own large family.
+     Here each ancestor is put over his own child AFTER everything else has
+     settled, working up from Michael so every child is already final.
+     Overlaps are then pushed rightwards and the blank left behind is taken
+     out by the compaction below. */
+  (function(){
+    function need(a,b){
+      return wOf(byKey[a])/2+wOf(byKey[b])/2+
+        (rank(a)!==rank(b)?SIDEGAP:(share(a,b)?NGAP:FAMGAP)); }
+    for(var li=layers.length-1; li>=0; li--){
+      var ks=layers[li]; if(!ks||!ks.length) continue;
+      ks.forEach(function(k){
+        if(!direct[k]) return;
+        var kx=[];
+        byKey[k].kids.forEach(function(c){ if(direct[c]) kx.push(X[c]); });
+        if(!kx.length) return;
+        var sm=0; kx.forEach(function(v){ sm+=v; });
+        X[k]=sm/kx.length; });
+      /* Resolve in side order, never plain left-to-right: sorting by x alone
+         let a straightened node cross the gutter, and two rows came out with
+         the families interleaved -- the 'both sides fused' fault again. */
+      var ord=ks.slice().sort(function(a,b){
+        if(rank(a)!==rank(b)) return rank(a)-rank(b);
+        return X[a]-X[b]; });
+      for(var i=1;i<ord.length;i++){
+        var a=ord[i-1], b=ord[i], gp=need(a,b);
+        if(X[b]-X[a]<gp) X[b]=X[a]+gp; }
+    }
+  })();
+  /* Squeeze out the empty columns.
+     The layered layout gives every branch the width its own leaves need, so
+     two deep branches that do not meet until near the top drift apart and
+     leave blank paper between them -- the Dunsters sat 18,000px from the
+     Fulbrooks on their row. Only a column empty at EVERY row is taken out,
+     so nothing can collide: a column used by any row is left alone, and the
+     gutter between the two families (SIDEGAP) survives because it is never
+     empty all the way down. A bar crossing a squeezed column simply gets
+     shorter, since both of its ends move by the same amount. */
+  (function(){
+    var iv=recs.map(function(r){ var h=wOf(r)/2; return [X[r.k]-h, X[r.k]+h]; })
+               .sort(function(a,b){ return a[0]-b[0]; });
+    var merged=[], cur=null;
+    iv.forEach(function(sp){
+      if(cur&&sp[0]<=cur[1]+1){ cur[1]=Math.max(cur[1],sp[1]); return; }
+      cur=[sp[0],sp[1]]; merged.push(cur); });
+    var KEEP=420, cuts=[], run=0;
+    for(var i=1;i<merged.length;i++){
+      var gp=merged[i][0]-merged[i-1][1];
+      if(gp>KEEP){ run+=gp-KEEP; cuts.push({at:merged[i][0], by:run}); } }
+    if(!cuts.length) return;
+    recs.forEach(function(r){
+      var by=0;
+      for(var i=0;i<cuts.length;i++){
+        if(X[r.k]>=cuts[i].at) by=cuts[i].by; else break; }
+      X[r.k]-=by; });
+  })();
   var minX=1e9,maxX=-1e9;
   recs.forEach(function(r){ var h=wOf(r)/2;
     minX=Math.min(minX,X[r.k]-h); maxX=Math.max(maxX,X[r.k]+h); });
